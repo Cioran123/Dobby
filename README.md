@@ -111,6 +111,7 @@ See [`.env.example`](.env.example). Required: `NOTTE_API_KEY`, `OPENAI_API_KEY`.
 | `NOTTE_VIEWPORT_*`, `NOTTE_PROXY_COUNTRY`, `NOTTE_PROXY_CITY` | Session viewport, sticky exit location |
 | `TRACEROOT_API_KEY`, `TRACEROOT_HOST_URL`, `TRACEROOT_GIT_REPO`, `TRACEROOT_GIT_REF` | Tracing |
 | `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`, `PHOTON_WEBHOOK_SECRET`, `PHOTON_SPACE_ID` | Messaging. Empty = mock |
+| `PHOTON_ALLOWED_SENDERS`, `PHOTON_TEST_SENDER`, `PHOTON_AGENT_HANDLE` | Who may text the agent (and approve payments); the agent's own number. Empty allowlist = nobody |
 | `PRIMITIVE_API_KEY`, `PRIMITIVE_WEBHOOK_SECRET`, `PRIMITIVE_FROM`, `NOTIFY_EMAIL` | Email. Empty = mock |
 | `APP_URL` | Public URL used in messages |
 
@@ -136,7 +137,7 @@ Everything is in [`lib/notte.ts`](lib/notte.ts) and [`lib/agent/tools.ts`](lib/a
 
 ### Photon · [photon.codes](https://photon.codes) · [dashboard](https://app.beta.photon.codes)
 
-[`lib/adapters/photon.ts`](lib/adapters/photon.ts) sends updates and approval requests. [`app/api/photon/webhook`](app/api/photon/webhook/route.ts) receives `message.received` (Standard Webhooks signature checked). Text the agent `pay the electric bill`, `status`, or `yes <id>` / `no <id>`. Webhooks need a public URL: tunnel the app and set `APP_TOKEN`.
+[`lib/adapters/photon.ts`](lib/adapters/photon.ts) sends updates and approval requests. [`app/api/photon/webhook`](app/api/photon/webhook/route.ts) receives `message.received` (Standard Webhooks signature always checked, so it needs `PHOTON_WEBHOOK_SECRET` even in mock mode), answers only `PHOTON_ALLOWED_SENDERS` in direct iMessage chats, skips retried deliveries and replies after acknowledging. Text the agent `pay the electric bill`, `status`, or `yes <id>` / `no <id>`. Webhooks need a public URL: tunnel the app and set `APP_TOKEN`.
 
 ### Primitive · [primitive.dev](https://primitive.dev)
 

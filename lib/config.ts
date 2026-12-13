@@ -1,6 +1,11 @@
 // All configuration lives here. Every value comes from the environment (see .env.example).
 const num = (v: string | undefined, d: number) => (v && !Number.isNaN(Number(v)) ? Number(v) : d);
 const bool = (v: string | undefined) => v === "1" || v === "true";
+/** Same normalization as Photon handles: lowercase emails, phone numbers without spaces, dashes, dots or parentheses. */
+const normHandle = (v: string) => {
+  const h = v.trim().toLowerCase();
+  return /^[+\d][\d\s().-]*$/.test(h) ? h.replace(/[\s().-]/g, "") : h;
+};
 
 export const config = {
   notte: {
@@ -28,6 +33,16 @@ export const config = {
     webhookSecret: process.env.PHOTON_WEBHOOK_SECRET ?? "",
     // Space (conversation) the agent reports to. Set after the first inbound message, or by hand.
     spaceId: process.env.PHOTON_SPACE_ID ?? "",
+    // The agent's own iMessage number (receivedBy.handle). Empty = accept any agent line in this project.
+    agentHandle: process.env.PHOTON_AGENT_HANDLE ?? "",
+    // Only these senders (phone in E.164, or Apple-account email) can talk to the agent and approve payments:
+    // PHOTON_ALLOWED_SENDERS plus PHOTON_TEST_SENDER (the shared-line test number from Photon setup).
+    // Empty = nobody: inbound messages are dropped.
+    allowedSenders: [process.env.PHOTON_ALLOWED_SENDERS, process.env.PHOTON_TEST_SENDER]
+      .join(",")
+      .split(",")
+      .map((s) => normHandle(s))
+      .filter(Boolean),
     mock: bool(process.env.PHOTON_MOCK) || !process.env.PHOTON_API_KEY,
   },
   primitive: {
