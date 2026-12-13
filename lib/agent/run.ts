@@ -5,7 +5,7 @@ import { notte, ensureProfile, startAgentSession, stopSession } from "../notte";
 import { initTracing, observe, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../tracing";
 import { read, update, id, now, type Run } from "../store";
 import { getChore } from "./chores";
-import { cartOk, cartReport, scrapeCart, type Cart } from "./cart";
+import { cartCost, cartOk, cartReport, scrapeCart, type Cart } from "./cart";
 import { buildTools, type ToolCtx } from "./tools";
 import { learnFromRun, lessonsFor } from "./learn";
 import { notify } from "../adapters/notify";
@@ -69,7 +69,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
           status: ok ? "succeeded" : "failed",
           cart,
           summary: cartReport(cart, budget, chore.cartUrl!, notes),
-          error: ok ? undefined : `Cart check failed: ${cart.items.length} items, $${cart.subtotal.toFixed(2)} (limit $${budget}).`,
+          error: ok ? undefined : `Cart check failed: ${cart.items.length} items, $${cartCost(cart).toFixed(2)} (limit $${budget}).`,
         });
       } else {
         // Don't trust the agent's word: ask Notte whether the final page confirms it.

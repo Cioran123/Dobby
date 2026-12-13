@@ -20,3 +20,9 @@ describe("cart", () => {
       ].join("\n"),
     ));
 });
+
+describe("cart with shipping", () => {
+  const shipped = { ...cart, total: 84.78 };
+  it("budgets against the total", () => expect(cartOk(shipped, 80)).toBe(false));
+  it("reports both", () => expect(cartReport(shipped, 80, "u").split("\n")[0]).toBe("Cart ready: 2 items (5 units), $22.53 ($84.78 with shipping/fees), OVER your $80.00 limit."));
+});
