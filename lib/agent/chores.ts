@@ -25,9 +25,15 @@ export type Chore = {
   cartUrl?: string;
   /** Never spends money: no approval requests, sensitive buttons stay unclicked. */
   noApprovals?: boolean;
+  /** Demo: after a passing run, OfficeKeep's simulated checkout "pays" for the cart (order) or the service (booking). */
+  checkout?: "order" | "booking";
+  /** Page text the agent sees per observe. Default 4000. */
+  observeChars?: number;
   /** LLM step budget. Default 30. */
   maxSteps?: number;
 };
+
+const officeZip = config.office.address.match(/\b\d{5}\b/)?.[0] ?? "94105";
 
 export const chores: Chore[] = [
   {
@@ -47,24 +53,46 @@ export const chores: Chore[] = [
   {
     // Site specifics live here so another grocery site is a new chore, not a code change.
     id: "restock-pantry",
-    title: "Restock the pantry (Walmart cart, you place the order)",
+    title: "Restock the pantry (Walmart)",
     loginUrl: "https://www.walmart.com/account/login",
     startUrl: "https://www.walmart.com/",
     needsInput: true,
     noApprovals: true,
+    checkout: "order",
     maxSteps: 60,
     cartUrl: "https://www.walmart.com/cart",
     task: [
-      "Build a Walmart grocery cart for the office pantry from the shopping list in the inputs. You never pay: a human places the order.",
+      "Build a Walmart grocery cart for the office pantry from the shopping list in the inputs. You never pay on the site: OfficeKeep handles payment after you finish.",
       `1. The store follows the browser's location and may not be near the office (${config.office.address}). That is NOT a reason to stop. Make at most one attempt to set the office ZIP via "How do you want your items?"; if it doesn't take, shop at the shown store and report which one. Close popups and the Spanish banner if they get in the way.`,
       "2. For each list item: goto https://www.walmart.com/search?q=<words>, observe, and pick the named product or a close substitute of similar size and price (report it as a swap). Prefer items sold by Walmart over marketplace sellers with marked-up prices. Skip out-of-stock items and report them. Click its \"Add\" button ONCE, quantity 1, even if the list asks for more. Do not click Add again: a second click does not add more.",
       `3. After all items are added, goto https://www.walmart.com/cart and observe. For each item the list wants N > 1 of, call set_cart_quantity(product = words from its cart name, quantity = N) and use the quantity it returns. Set every quantity BEFORE looking at the budget, even if it pushes the total over; only an item's own limit (e.g. \"Max 1\") is a reason to stop short. Then observe and read the total (with shipping and fees, if shown). If it is over $${config.office.pantryBudgetUsd}, decrease or remove the least essential items until it is under, and report what you dropped. Never claim a quantity you did not see on the cart page.`,
       "4. Finish on the cart page (https://www.walmart.com/cart). The job is a cart ready for the human: do not go to checkout. If a sign-in page appears, go back to the cart and stop there.",
       'NEVER click "Place order" or anything that pays.',
-      "Finish with short notes only (the cart contents and subtotal are read from the cart page separately, so don't list them): the store used, swaps, out-of-stock or dropped items, quantities you could not reach. If you are not signed in, say so: a guest cart dies with this browser, so the human must connect the site for the cart to reach them.",
+      "Finish with short notes only (the cart contents and subtotal are read from the cart page separately, so don't list them): the store used, swaps, out-of-stock or dropped items, quantities you could not reach.",
     ].join("\n"),
     // Walmart's cart collapses items into thumbnails, so the check can't demand item names.
     successCheck: `Does the page show a non-empty Walmart cart page (item count above 0) with a subtotal of $${config.office.pantryBudgetUsd} or less? Items may appear only as thumbnails or counts; the shopping list below is context.`,
+  },
+  {
+    id: "book-cleaning",
+    title: "Book an office cleaning (San Francisco)",
+    loginUrl: "https://www.thumbtack.com/login",
+    // Thumbtack's commercial-cleaning results for the office ZIP; it opens with the job questionnaire.
+    startUrl: `https://www.thumbtack.com/instant-results/?keyword_pk=102906936603241287&zip_code=${officeZip}`,
+    needsInput: true,
+    noApprovals: true,
+    checkout: "booking",
+    observeChars: 12000,
+    maxSteps: 45,
+    task: [
+      `Line up a one-time deep clean of the office kitchen for the problem in the inputs. Office: ${config.office.address}, about 1,500 sq ft, with a kitchen.`,
+      "1. You start on Thumbtack's commercial cleaners near the office. If a popup asks project questions (windows, timing, size…), close it with its X/Close button or Skip: those answers filter the list down to nothing. If the list says \"No results to show\", use \"Reset filters\".",
+      "2. On the list of matching pros, choose the best one: the highest rating with the most reviews and hires. Skip 'New on Thumbtack' pros with no reviews. Note its name, rating and review count.",
+      "3. Open that pro (\"View profile\") and observe. Note any price it shows (starting price, hourly rate or estimate). Then click its request button (e.g. \"Request estimate\", \"Check availability\", \"Get a quote\") and answer the job questions it asks: office, 1,000 - 2,000 sq ft, just once, no windows, the soonest date. Use Next.",
+      "4. STOP when the flow asks for a name, email, phone number or password, asks you to log in or sign up, or shows a final Send/Submit/Book button, or when the request button opens nothing more. Do not type contact details and do not send anything: OfficeKeep confirms the booking itself. Reaching this point on one pro's page IS success: call finish(success=true). Never call request_approval.",
+      "Finish with: the pro's name, rating and review count, the price shown (say \"no price shown\" if none), and the soonest timing offered (or \"within 48 hours\").",
+    ].join("\n"),
+    successCheck: "Does the page show one specific cleaning pro's profile or a request/booking step for that pro (job questions, a date, or a contact-info / sign-up / send step), rather than a list of several pros?",
   },
   {
     id: "cancel-membership",
