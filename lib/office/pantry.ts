@@ -1,4 +1,4 @@
-// Pantry footage → per-item stock levels from the latest frame → shopping list back to par.
+// Pantry footage → per-item stock levels (latest frame vs the fully stocked first frame) → shopping list back to par.
 // ponytail: throwaway stand-in for #8 (prompt versions, labels, evals). Swap in #8's detector when it lands; same shape.
 import fs from "node:fs";
 import os from "node:os";
@@ -33,27 +33,40 @@ const schema = z.object({
   items: z.array(z.object({ item: z.enum(items), note: z.string(), level: z.enum(["full", "low", "out"]) })),
 });
 
-// ponytail: the full-shelf layout is hand-written for the one pantry we film; a reference frame replaces it when there's a second.
-const prompt = `This is a still from a fixed camera on an office pantry shelf and the counter beside it.
-When fully stocked it holds, left to right:
+// ponytail: the layout is hand-written for the one pantry we film; generate it from the reference frame when there's a second.
+const prompt = `Two stills from a fixed camera on an office pantry shelf and the counter beside it.
+Image 1 is the shelf fully stocked. Image 2 is the shelf now. Fully stocked it holds, left to right:
 - top shelf: granola_bars (3 tall closed boxes; once opened they become short trays), lays_chips (2 upright Lay's bags, one green and one red, as tall as the blue bag; any green or red bag is lays_chips), other_chips (1 blue bag only), trail_mix (2 pouches)
 - middle shelf: cup_noodles (about 6 cups in two stacked rows), oreos (2 stacks of packs), crackers (2 boxes), cereal (1 box)
 - bottom shelf: coke (about 12 cans in two rows), sparkling_water (about 12 cans), red_bull (about 10 cans)
 - counter: coffee_pods (an open box of pods), paper_cups (a stack of cups)
-Compare what you see now with that and rate each item:
+Compare image 2 with image 1 and rate each item:
 - full: about as much as fully stocked
 - low: about half or less left. Opened, emptied display trays count as low, not full.
 - out: none left. A small flat bag lying down counts as out.
-An item whose spot you can see but that has nothing left is out; leave out only items whose spot is hidden. First note exactly what you see in that spot, then rate it.
+An item whose spot you can see but that has nothing left is out; leave out only items whose spot is hidden. First note what changed in that spot, then rate it.
 Judge the shelf only, never people.`;
 
-export async function detectPantry(framePath: string): Promise<PantryLevel[]> {
-  const { output } = await generateText({
-    model: model(),
-    output: Output.object({ schema }),
-    messages: [{ role: "user", content: [{ type: "text", text: prompt }, { type: "file", data: fs.readFileSync(framePath), mediaType: "image/jpeg" }] }],
-  });
-  return output.items;
+export async function detectPantry(video: string): Promise<PantryLevel[]> {
+  if (!fs.existsSync(video)) throw new Error(`No video at ${video}`);
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "pantry-"));
+  try {
+    const [full, now] = [path.join(dir, "full.jpg"), path.join(dir, "now.jpg")];
+    const ff = (...args: string[]) => execFileSync("ffmpeg", ["-loglevel", "error", "-i", video, "-map", "0:v:0", ...args]);
+    ff("-frames:v", "1", "-y", full);
+    // ponytail: decodes the whole clip and keeps overwriting one file, so the last decodable frame wins. Seek near the end for long videos.
+    ff("-update", "1", "-y", now);
+    for (const f of [full, now]) if (!fs.existsSync(f)) throw new Error(`ffmpeg wrote no frame from ${video}`);
+    const image = (f: string) => ({ type: "file" as const, data: fs.readFileSync(f), mediaType: "image/jpeg" });
+    const { output } = await generateText({
+      model: model(),
+      output: Output.object({ schema }),
+      messages: [{ role: "user", content: [{ type: "text", text: prompt }, image(full), image(now)] }],
+    });
+    return output.items;
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 }
 
 const worse: Record<Level, number> = { full: 0, low: 1, out: 2 };
@@ -67,11 +80,4 @@ export function shoppingList(levels: PantryLevel[]): { item: string; product: st
     const qty = level === "out" ? target : level === "low" ? Math.ceil(target / 2) : 0;
     return qty ? [{ item, product, qty }] : [];
   });
-}
-
-export function latestFrame(video: string): string {
-  if (!fs.existsSync(video)) throw new Error(`No video at ${video}`);
-  const out = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "pantry-")), "latest.jpg");
-  execFileSync("ffmpeg", ["-loglevel", "error", "-sseof", "-0.5", "-i", video, "-frames:v", "1", "-update", "1", "-y", out]);
-  return out;
 }
