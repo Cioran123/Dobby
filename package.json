@@ -19,7 +19,8 @@
     "connect": "tsx --env-file-if-exists=.env scripts/connect.ts",
     "eval": "tsx --env-file-if-exists=.env scripts/eval.ts",
     "smol": "./smol/run.sh",
-    "vm": "tsx --env-file-if-exists=.env scripts/vm.ts"
+    "vm": "tsx --env-file-if-exists=.env scripts/vm.ts",
+    "test:e2e-photon": "tsx --env-file-if-exists=.env scripts/e2e-photon.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
