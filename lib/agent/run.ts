@@ -5,6 +5,7 @@ import { notte, ensureProfile, startAgentSession, stopSession } from "../notte";
 import { initTracing, observe, updateCurrentTrace, getCurrentTraceId, flushTraces } from "../tracing";
 import { read, update, id, now, type Run } from "../store";
 import { getChore } from "./chores";
+import { cartCost, cartOk, cartReport, scrapeCart, type Cart } from "./cart";
 import { buildTools, type ToolCtx } from "./tools";
 import { learnFromRun, lessonsFor } from "./learn";
 import { notify } from "../adapters/notify";
@@ -50,17 +51,39 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
         // One action per turn, so the model sees each page before its next move. Ignored by other providers.
         providerOptions: { openai: { parallelToolCalls: false } },
       });
-      // Don't trust the agent's word: ask Notte whether the final page confirms it.
-      const { probability } = await notte().sessions.check(sessionId, { question: opts.input ? `${chore.successCheck}\n${opts.input}` : chore.successCheck });
-      const verified = probability >= 0.5;
-      // The page check is the source of truth. A model that pays but forgets to call finish still succeeded;
-      // a model that claims success on a page that doesn't confirm it did not.
-      const success = verified && ctx.finished?.success !== false;
-      patch({
-        status: success ? "succeeded" : "failed",
-        summary: ctx.finished?.summary ?? result.text ?? "Stopped without calling finish.",
-        error: ctx.finished?.success && !verified ? `Agent claimed success but the page check failed (p=${probability.toFixed(2)}).` : undefined,
-      });
+      const notes = ctx.finished?.summary ?? result.text ?? "Stopped without calling finish.";
+      // Cart chores: the cart page is the truth, for both the check and the report.
+      let cart: Cart | undefined;
+      let scrapeError: string | undefined;
+      if (chore.cartUrl) {
+        try {
+          cart = await scrapeCart(sessionId, chore.cartUrl);
+        } catch (e) {
+          scrapeError = e instanceof Error ? e.message : String(e);
+        }
+      }
+      if (cart) {
+        const budget = config.office.pantryBudgetUsd;
+        const ok = cartOk(cart, budget);
+        patch({
+          status: ok ? "succeeded" : "failed",
+          cart,
+          summary: cartReport(cart, budget, chore.cartUrl!, notes),
+          error: ok ? undefined : `Cart check failed: ${cart.items.length} items, $${cartCost(cart).toFixed(2)} (limit $${budget}).`,
+        });
+      } else {
+        // Don't trust the agent's word: ask Notte whether the final page confirms it.
+        const { probability } = await notte().sessions.check(sessionId, { question: opts.input ? `${chore.successCheck}\n${opts.input}` : chore.successCheck });
+        const verified = probability >= 0.5;
+        // The page check is the source of truth. A model that pays but forgets to call finish still succeeded;
+        // a model that claims success on a page that doesn't confirm it did not.
+        const success = verified && ctx.finished?.success !== false;
+        patch({
+          status: success ? "succeeded" : "failed",
+          summary: scrapeError ? `Couldn't read the cart (${scrapeError}); this is the agent's unverified account. ${notes}` : notes,
+          error: ctx.finished?.success && !verified ? `Agent claimed success but the page check failed (p=${probability.toFixed(2)}).` : undefined,
+        });
+      }
     } catch (e) {
       patch({ status: "failed", error: e instanceof Error ? e.message : String(e) });
     } finally {
