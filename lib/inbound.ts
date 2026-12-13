@@ -1,9 +1,7 @@
 // Turn an inbound chat message into an action. Used by the Photon webhook; reuse it for any channel.
 import { read } from "./store";
-import { chores } from "./agent/chores";
 import { decide } from "./trust/approvals";
 import { parseApprovalReply } from "./adapters/webhooks";
-import { startRunInBackground } from "./runner";
 import { notify } from "./adapters/notify";
 import { answerOffer } from "./proactive";
 
@@ -42,10 +40,5 @@ export async function handleInboundText(text: string, by: string): Promise<strin
   }
   if (/\b(restock|pantry|snacks?|groceries|grocery)\b/i.test(text)) return startVm("pantry");
   if (/\b(clean|cleaning|cleaner|dirty|messy|mess|kitchen)\b/i.test(text)) return startVm("cleaning");
-  const words = text.toLowerCase();
-  const runnable = chores.filter((c) => !c.template);
-  const chore = runnable.find((c) => words.includes(c.id)) ?? (/\b(pay|bill)\b/.test(words) ? runnable[0] : undefined);
-  if (!chore) return `I can do: ${runnable.map((c) => c.title).join("; ")}. Say "status" any time.`;
-  await startRunInBackground(chore.id);
-  return `On it: ${chore.title}.`;
+  return 'I can: "restock the pantry", "check the kitchen" (and book a cleaner), or "status".';
 }

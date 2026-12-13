@@ -59,7 +59,7 @@ export function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise
 }
 
 // Form controls straight from the DOM. Notte's observe can miss bare <input>s with no label/id
-// (e.g. ParaBank's Bill Pay form), so we list them ourselves and let the agent target them by CSS selector.
+// (e.g. bare inputs in a site's forms), so we list them ourselves and let the agent target them by CSS selector.
 // Short selectors first (id, name, unique aria-label): models mistype long nth-of-type paths.
 export const LIST_FIELDS = `(() => {
   const path = (e) => { const p = []; for (; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) {
