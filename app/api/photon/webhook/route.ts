@@ -1,4 +1,4 @@
-// Photon inbound: "pay the electric bill", "yes 3fa9c1", "status".
+// Photon inbound: "restock the pantry", "check the kitchen", "yes", "status".
 // Verify, drop anything not from an allowed sender, skip retries we already took, answer 204 at once,
 // and reply after the response (Photon retries slow answers, which would reply twice).
 import { after } from "next/server";

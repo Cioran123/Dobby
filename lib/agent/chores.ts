@@ -1,7 +1,5 @@
-// Chores the agent knows how to do. Add yours here: a target site, a task, and how to check it worked.
-//
-// The example runs end to end against ParaBank (https://parabank.parasoft.com), a public demo bank
-// built for test automation. Money there is fake. Never point a chore at a real account or a real card.
+// Chores the agent does in a real browser: a target site, a task, and how to check it worked.
+// They never pay or contact anyone on the site; OfficeKeep's simulated checkout (checkout.ts) "pays" after a passing run.
 
 import { config } from "../config";
 
@@ -17,8 +15,6 @@ export type Chore = {
   payment?: { payee: string; amountUsd: number };
   /** Yes/no question answered by Notte on the final page. The run only counts as a success if this passes. */
   successCheck: string;
-  /** Templates have no safe public target yet: bring your own test site. */
-  template?: boolean;
   /** Needs input text (e.g. a shopping list) to run. */
   needsInput?: boolean;
   /** Cart-building chores: after the run, this page is scraped and the cart it shows becomes the success check and the summary. */
@@ -36,20 +32,6 @@ export type Chore = {
 const officeZip = config.office.address.match(/\b\d{5}\b/)?.[0] ?? "94105";
 
 export const chores: Chore[] = [
-  {
-    id: "pay-electric-bill",
-    title: "Pay the electric bill (ParaBank demo)",
-    loginUrl: "https://parabank.parasoft.com/parabank/index.htm",
-    startUrl: "https://parabank.parasoft.com/parabank/billpay.htm",
-    task: [
-      "Pay my electricity bill using the Bill Pay form.",
-      "Payee: Bay Power & Light, 77 Grid St, San Francisco, CA 94107, phone 4155550100, account number 556677.",
-      "Amount: 42.50. Pay from my first account.",
-      "If you see a login form instead of Bill Pay, stop and tell me to reconnect the site. Never guess credentials.",
-    ].join("\n"),
-    payment: { payee: "Bay Power & Light", amountUsd: 42.5 },
-    successCheck: "Does the page confirm that the bill payment to Bay Power & Light was completed?",
-  },
   {
     // Site specifics live here so another grocery site is a new chore, not a code change.
     id: "restock-pantry",
@@ -94,24 +76,6 @@ export const chores: Chore[] = [
       "Finish with: the pro's name, rating and review count, the price shown (say \"no price shown\" if none), and the soonest timing offered (or \"within 48 hours\").",
     ].join("\n"),
     successCheck: "Does the page show one specific cleaning pro's profile or a request/booking step for that pro (job questions, a date, or a contact-info / sign-up / send step), rather than a list of several pros?",
-  },
-  {
-    id: "cancel-membership",
-    title: "Cancel a membership (template)",
-    loginUrl: "https://example.com/",
-    startUrl: "https://example.com/account",
-    task: "Cancel my gym membership. Decline every retention offer. Report the cancellation confirmation number.",
-    successCheck: "Does the page confirm the membership is cancelled?",
-    template: true,
-  },
-  {
-    id: "dispute-charge",
-    title: "Dispute a charge (template)",
-    loginUrl: "https://example.com/",
-    startUrl: "https://example.com/transactions",
-    task: "Find the $19.99 charge from STREAMFLIX on Dec 2 and file a dispute: I cancelled on Nov 28. Report the case number.",
-    successCheck: "Does the page confirm a dispute was filed?",
-    template: true,
   },
 ];
 

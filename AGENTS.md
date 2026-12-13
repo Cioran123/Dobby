@@ -1,6 +1,6 @@
 # OfficeKeep: agent guide
 
-Three people build OfficeKeep for a hackathon, and each works with their own Claude and GPT agents. The spec is `docs/PRD.md`. The code is the Notte hackathon boilerplate (Next.js + TypeScript + vitest); see `README.md` for how it runs.
+Three people build OfficeKeep for a hackathon, and each works with their own Claude and GPT agents. The spec is `docs/PRD.md`. The code is Next.js + TypeScript + vitest; see `README.md` for how it runs and `docs/DEMO.md` for the demo.
 
 ## Team
 
