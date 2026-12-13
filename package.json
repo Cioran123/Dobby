@@ -20,7 +20,8 @@
     "eval": "tsx --env-file-if-exists=.env scripts/eval.ts",
     "smol": "./smol/run.sh",
     "vm": "tsx --env-file-if-exists=.env scripts/vm.ts",
-    "test:e2e-photon": "tsx --env-file-if-exists=.env scripts/e2e-photon.ts"
+    "test:e2e-photon": "tsx --env-file-if-exists=.env scripts/e2e-photon.ts",
+    "photon": "tsx --env-file-if-exists=.env scripts/photon-stream.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
@@ -33,6 +34,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "smolmachines": "^1.40.5",
+    "socket.io-client": "^4.8.4",
     "zod": "^4.6.7"
   },
   "devDependencies": {
