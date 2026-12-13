@@ -20,6 +20,8 @@ Connect the site first on your laptop (`npm run dev`, then "Open the site and lo
 
 ```bash
 ./smol/run.sh pay-electric-bill
+./smol/run.sh restock-pantry "- 1 × Oreo cookies"   # extra args are passed to the chore as its input
+./smol/run.sh pantry                                # footage → shopping list → restock-pantry (scripts/pantry.ts)
 ```
 
 What [`run.sh`](run.sh) does:
@@ -30,7 +32,7 @@ What [`run.sh`](run.sh) does:
    - `--credential` for every key: `NOTTE_API_KEY`, the LLM key, traceroot, Photon, Primitive.
    - The repo mounted **read-only** at `/src`, copied to `/app` without `.env`, `node_modules` or `.data`.
    - `.data` mounted read-write, so the run shows up in the web app and you can **approve the payment from your phone/laptop** while the agent waits inside the VM. In a terminal you can also answer `y/N` right there.
-3. `npm ci`, then `tsx scripts/chore.ts <chore>`.
+3. `npm ci`, then `tsx scripts/chore.ts <chore> [input]`. For `pantry` it first runs `apk add ffmpeg` (only then is `dl-cdn.alpinelinux.org` allowed) and runs `scripts/pantry.ts`. Large `footage/*.mov` files aren't copied in.
 4. The VM is discarded on exit.
 
 Check what the guest sees:

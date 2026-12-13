@@ -39,6 +39,15 @@ npm run eval -- pay-electric-bill 3    # 3 runs in a row: success, steps, time, 
 ./smol/run.sh pay-electric-bill        # same chore inside a smol microVM (see smol/README.md)
 ```
 
+### Pantry demo (v1)
+
+```bash
+npm run pantry                         # host; needs ffmpeg. Optional: npm run pantry -- path/to/video.mp4
+./smol/run.sh pantry                   # same inside a smol microVM (ffmpeg installed in the guest)
+```
+
+It reads `footage/pantry-restock.mp4`, compares the stocked first frame with the last one, prints what's low or out and the shopping list, then runs the `restock-pantry` chore: Notte fills a Walmart cart and asks for approval (terminal y/N, web app or Photon). It never pays; the trust gate blocks every place-order button.
+
 ## How it works
 
 ```mermaid
