@@ -18,7 +18,8 @@
     "typecheck": "tsc --noEmit",
     "connect": "tsx --env-file-if-exists=.env scripts/connect.ts",
     "eval": "tsx --env-file-if-exists=.env scripts/eval.ts",
-    "smol": "./smol/run.sh"
+    "smol": "./smol/run.sh",
+    "vm": "tsx --env-file-if-exists=.env scripts/vm.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.120",
@@ -30,6 +31,7 @@
     "notte-sdk": "^1.10.35",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "smolmachines": "^1.40.5",
     "zod": "^4.6.7"
   },
   "devDependencies": {

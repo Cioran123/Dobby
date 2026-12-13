@@ -46,7 +46,10 @@ Connect Walmart once with a team test account that has no saved card (`npm run c
 ```bash
 npm run pantry                         # host; needs ffmpeg. Optional: npm run pantry -- path/to/video.mp4
 ./smol/run.sh pantry                   # same inside a smol microVM (ffmpeg installed in the guest)
+npm run vm -- pantry                   # same in a smol cloud microVM (needs SMOL_API_KEY, no KVM)
 ```
+
+`npm run vm` keeps API keys on the host: the VM sees placeholders that smol swaps for the real keys only on HTTPS calls to their API hosts, and its egress is limited to those hosts. Its runs and lessons are merged into the host `.data/db.json`.
 
 It reads `footage/pantry-restock.mp4`, compares the stocked first frame with the last one, prints what's low or out and the shopping list, then runs the `restock-pantry` chore: Notte fills a Walmart cart and asks for approval (terminal y/N, web app or Photon). It never pays; the trust gate blocks every place-order button.
 
