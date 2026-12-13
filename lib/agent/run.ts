@@ -39,7 +39,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
     opts.onStart?.(read().runs.find((r) => r.id === run.id)!);
     if (!opts.quiet) await notify(`Starting "${chore.title}". Watch live: ${config.appUrl}`);
 
-    const ctx: ToolCtx = { runId: run.id, sessionId, elements: new Map() };
+    const ctx: ToolCtx = { runId: run.id, sessionId, elements: new Map(), noApprovals: chore.noApprovals };
     try {
       await notte().sessions.execute(sessionId, { type: "goto", url: chore.startUrl });
       const lessons = lessonsFor(choreId);

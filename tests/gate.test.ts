@@ -70,4 +70,13 @@ describe("trust gate", () => {
     expect(await gate(ctx, "B1", "PRESS_ENTER")).toBeUndefined();
     expect(used()).toBe(true);
   });
+
+  it("in a no-approval chore, refuses sensitive clicks without asking and allows the rest", async () => {
+    const { gate, ctx, used } = await setup("Cancel", () => ["Search"]);
+    const c = { ...ctx, noApprovals: true };
+    expect(await gate(c, "B1", "CLICK")).toMatchObject({ blocked: true });
+    c.elements.set("B2", { id: "B2", type: "button", label: "Add to cart" });
+    expect(await gate(c, "B2", "CLICK")).toBeUndefined();
+    expect(used()).toBeFalsy();
+  });
 });

@@ -22,6 +22,8 @@ export type ToolCtx = {
   finished?: { success: boolean; summary: string };
   /** Tail of this run's tool calls. One Notte session can't run two page operations at once (409), so calls go one at a time. */
   queue?: Promise<unknown>;
+  /** The chore never spends money (e.g. building a cart): no approvals, and sensitive buttons stay unclicked. */
+  noApprovals?: boolean;
 };
 
 const truncate = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n...[truncated]` : s);
@@ -149,6 +151,11 @@ export async function gate(ctx: ToolCtx, ref: string, operation: string) {
     const commit = buttons.find(isNeverClick);
     if (commit !== undefined) return never(`Enter here could press "${commit}", which`);
   }
+  if (ctx.noApprovals) {
+    // Nobody can approve here (e.g. inside the VM), so waiting would only time the browser out.
+    if (!isSensitiveLabel(label)) return undefined;
+    return { blocked: true, message: `"${label}" looks like it commits or cancels something, and this chore never does that or asks for approval. Close popups with their X/close button or Escape, and stay on the cart.` };
+  }
   if (operation !== "PRESS_ENTER" && !isSensitiveLabel(label)) return undefined;
   if (consumeApproval(ctx.runId)) return undefined;
   return {
@@ -252,6 +259,8 @@ export function buildTools(ctx: ToolCtx) {
         reason: z.string().describe("One line the human will read on their phone."),
       }),
       execute: step(ctx, "request_approval", async (input: { action: string; payee: string; amountUsd: number; reason: string }) => {
+        if (ctx.noApprovals)
+          return { approved: false, status: "denied", reason: "This chore never needs approval: it only builds a cart and never pays. Dismiss popups with their X/close button or Escape instead." };
         // Cross-check the claim against what is actually on the page (text + form values) before bothering the human.
         const r = await n().execute(ctx.sessionId, {
           type: "evaluate_js",
