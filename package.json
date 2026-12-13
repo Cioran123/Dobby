@@ -12,6 +12,8 @@
     "start": "next start --port 3000",
     "chore": "tsx --env-file-if-exists=.env scripts/chore.ts",
     "pantry": "tsx --env-file-if-exists=.env scripts/pantry.ts",
+    "cleaning": "tsx --env-file-if-exists=.env scripts/cleaning.ts",
+    "proactive": "tsx --env-file-if-exists=.env scripts/proactive.ts",
     "doctor": "tsx --env-file-if-exists=.env scripts/doctor.ts",
     "test": "vitest run",
     "test:live": "tsx --env-file-if-exists=.env scripts/e2e-notte.ts",

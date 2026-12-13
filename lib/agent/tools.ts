@@ -24,6 +24,8 @@ export type ToolCtx = {
   queue?: Promise<unknown>;
   /** The chore never spends money (e.g. building a cart): no approvals, and sensitive buttons stay unclicked. */
   noApprovals?: boolean;
+  /** Page text shown per observe. Default 4000. */
+  textChars?: number;
 };
 
 const truncate = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n...[truncated]` : s);
@@ -154,7 +156,7 @@ export async function gate(ctx: ToolCtx, ref: string, operation: string) {
   if (ctx.noApprovals) {
     // Nobody can approve here (e.g. inside the VM), so waiting would only time the browser out.
     if (!isSensitiveLabel(label)) return undefined;
-    return { blocked: true, message: `"${label}" looks like it commits or cancels something, and this chore never does that or asks for approval. Close popups with their X/close button or Escape, and stay on the cart.` };
+    return { blocked: true, message: `"${label}" looks like it commits or cancels something, and this chore never does that or asks for approval. Close popups with their X/close button or Escape, and stay where you are.` };
   }
   if (operation !== "PRESS_ENTER" && !isSensitiveLabel(label)) return undefined;
   if (consumeApproval(ctx.runId)) return undefined;
@@ -177,7 +179,7 @@ export function buildTools(ctx: ToolCtx) {
         return {
           url: obs.metadata?.url,
           title: obs.metadata?.title,
-          text: truncate(String((scraped as { markdown?: string } | undefined)?.markdown ?? ""), 4000),
+          text: truncate(String((scraped as { markdown?: string } | undefined)?.markdown ?? ""), ctx.textChars ?? 4000),
           elements: notteIds.map((e) => `${e.id} | ${e.type} | ${e.label}`),
           formFields: fields.map((f) => `${f.selector} | ${f.type} | ${f.label}${f.value ? ` | ${f.value}` : ""}`),
         };
@@ -260,7 +262,7 @@ export function buildTools(ctx: ToolCtx) {
       }),
       execute: step(ctx, "request_approval", async (input: { action: string; payee: string; amountUsd: number; reason: string }) => {
         if (ctx.noApprovals)
-          return { approved: false, status: "denied", reason: "This chore never needs approval: it only builds a cart and never pays. Dismiss popups with their X/close button or Escape instead." };
+          return { approved: false, status: "denied", reason: "This chore never needs approval: it never pays or sends anything on the site. If you have reached the point where the task says to stop, call finish now. Otherwise dismiss popups with their X/close button or Escape." };
         // Cross-check the claim against what is actually on the page (text + form values) before bothering the human.
         const r = await n().execute(ctx.sessionId, {
           type: "evaluate_js",

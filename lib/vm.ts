@@ -1,4 +1,4 @@
-// Run the pantry job inside a smol cloud microVM (replaces smol/run.sh where there is no KVM).
+// Run a footage job (pantry or cleaning) inside a smol cloud microVM (replaces smol/run.sh where there is no KVM).
 // API keys never enter the VM: the guest sees placeholders, smol swaps in the real value only on
 // HTTPS requests to the matching host. Egress is allowlisted to the APIs the job needs.
 import { execFileSync, spawn } from "node:child_process";
@@ -55,8 +55,8 @@ if [ -e /app/.env ]; then envf=".env PRESENT"; else envf="no .env inside"; fi
 export OFFICEKEEP_SANDBOX="🔒 Running in an isolated smol microVM ($VM_NAME). Keys stay outside: the agent sees OPENAI_API_KEY=$k…. Internet is blocked except $VM_HOSTS ($net). $envf. The VM is deleted when the job ends."
 echo "[vm] $OFFICEKEEP_SANDBOX"`;
 
-/** Run `scripts/pantry.ts <args>` in a fresh cloud VM, stream its output, merge its runs/lessons back. */
-export async function runInVm(args: string[], opts: { log?: (s: string) => void; timeoutSec?: number } = {}) {
+/** Run `scripts/<job>.ts <args>` in a fresh cloud VM, stream its output, merge its runs/lessons back. */
+export async function runInVm(task: "pantry" | "cleaning", args: string[], opts: { log?: (s: string) => void; timeoutSec?: number } = {}) {
   const log = opts.log ?? ((s: string) => process.stdout.write(s));
   if (!env.SMOL_API_KEY) throw new Error("SMOL_API_KEY is not set");
   const { credentials, hosts, vars } = machineConfig();
@@ -80,7 +80,7 @@ mkdir -p /app/.data && tar -xzf /tmp/app.tgz -C /app && cp /tmp/db.json /app/.da
 apk add --no-cache ffmpeg >/dev/null; t ffmpeg
 npm ci --no-audit --no-fund --loglevel=error; t "npm ci"
 ${CONTAINMENT}
-npx tsx scripts/pantry.ts ${q}`;
+npx tsx scripts/${task}.ts ${q}`;
     // A job, not exec: the run takes minutes and a job survives a dropped connection.
     const job = await m.startJob(["sh", "-c", `(${script}) 2>&1`], {
       env: { ...vars, VM_NAME: m.name, VM_HOSTS: hosts.join(", ") },

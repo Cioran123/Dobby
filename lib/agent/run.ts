@@ -7,6 +7,7 @@ import { read, update, id, now, type Run } from "../store";
 import { getChore } from "./chores";
 import { cartCost, cartOk, cartReport, scrapeCart, type Cart } from "./cart";
 import { buildTools, type ToolCtx } from "./tools";
+import { bookingReceipt, orderReceipt, receiptText, showSimulatedCheckout } from "./checkout";
 import { learnFromRun, lessonsFor } from "./learn";
 import { notify } from "../adapters/notify";
 import { config } from "../config";
@@ -39,7 +40,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
     opts.onStart?.(read().runs.find((r) => r.id === run.id)!);
     if (!opts.quiet) await notify(`Starting "${chore.title}". Watch live: ${config.appUrl}`);
 
-    const ctx: ToolCtx = { runId: run.id, sessionId, elements: new Map(), noApprovals: chore.noApprovals };
+    const ctx: ToolCtx = { runId: run.id, sessionId, elements: new Map(), noApprovals: chore.noApprovals, textChars: chore.observeChars };
     try {
       await notte().sessions.execute(sessionId, { type: "goto", url: chore.startUrl });
       const lessons = lessonsFor(choreId);
@@ -84,6 +85,16 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
           summary: scrapeError ? `Couldn't read the cart (${scrapeError}); this is the agent's unverified account. ${notes}` : notes,
           error: ctx.finished?.success && !verified ? `Agent claimed success but the page check failed (p=${probability.toFixed(2)}).` : undefined,
         });
+      }
+      // Demo: a passing run "pays" on OfficeKeep's simulated checkout, in the same live browser. The real site is never paid.
+      const passed = read().runs.find((r) => r.id === run.id)!;
+      if (passed.status === "succeeded" && chore.checkout && (cart || chore.checkout === "booking")) {
+        try {
+          const receipt = await showSimulatedCheckout(sessionId, cart ? orderReceipt(cart, chore.startUrl) : await bookingReceipt(notes, chore.startUrl));
+          patch({ receipt, summary: `${passed.summary}\n${receiptText(receipt)}` });
+        } catch (e) {
+          patch({ summary: `${passed.summary}\n(The simulated checkout screen failed: ${e instanceof Error ? e.message : e}.)` });
+        }
       }
     } catch (e) {
       patch({ status: "failed", error: e instanceof Error ? e.message : String(e) });

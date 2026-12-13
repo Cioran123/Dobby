@@ -5,6 +5,7 @@ import path from "node:path";
 import crypto from "node:crypto";
 import { config } from "./config";
 import type { Cart } from "./agent/cart";
+import type { Receipt } from "./agent/checkout";
 
 export type User = { id: string; name: string; profileId?: string };
 export type Site = { id: string; userId: string; name: string; loginUrl: string; connectedAt?: string };
@@ -21,6 +22,8 @@ export type Run = {
   summary?: string;
   /** Cart as scraped from the site after the run, for cart-building chores. */
   cart?: Cart;
+  /** Simulated checkout shown after a passing run (demo: no money moves). */
+  receipt?: Receipt;
   error?: string;
   /** Lessons learnFromRun wrote after this run. */
   lessons?: string[];
@@ -57,6 +60,8 @@ type DB = {
   photonCursor?: number;
   /** Photon webhook delivery IDs already handled (retries reuse them). */
   photonDeliveries?: string[];
+  /** Proactive offer waiting for a yes/no (lib/proactive.ts). */
+  offer?: { kind: "event-prep"; eventDate: string };
   /** Notte Functions saved from successful runs, per chore. */
   functions?: Record<string, SavedFunction>;
 };
