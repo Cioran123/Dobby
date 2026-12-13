@@ -22,6 +22,8 @@ export type Run = {
   /** Cart as scraped from the site after the run, for cart-building chores. */
   cart?: Cart;
   error?: string;
+  /** Lessons learnFromRun wrote after this run. */
+  lessons?: string[];
   startedAt: string;
   endedAt?: string;
 };
@@ -38,6 +40,7 @@ export type Approval = {
   decidedAt?: string;
   used?: boolean;
 };
+export type SavedFunction = { id: string; version: string; savedAt: string; runId: string };
 export type Lesson = { choreId: string; text: string; fromRunId: string; at: string };
 /** Every message in or out of Photon / Primitive (or their mocks), so the UI can show the conversation. */
 export type Message = { id: string; channel: "photon" | "email" | "console"; direction: "in" | "out"; text: string; from?: string; at: string; mocked?: boolean };
@@ -52,6 +55,8 @@ type DB = {
   photonSpace?: { spaceId: string; senderId?: string };
   /** Photon webhook delivery IDs already handled (retries reuse them). */
   photonDeliveries?: string[];
+  /** Notte Functions saved from successful runs, per chore. */
+  functions?: Record<string, SavedFunction>;
 };
 
 const empty = (): DB => ({ users: [], sites: [], runs: [], approvals: [], lessons: [], messages: [] });
