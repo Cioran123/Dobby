@@ -81,3 +81,6 @@ export function shoppingList(levels: PantryLevel[]): { item: string; product: st
     return qty ? [{ item, product, qty }] : [];
   });
 }
+
+/** Shopping list as chore input: one "- 2 × Oreo cookies family size" line per item. */
+export const listText = (list: { product: string; qty: number }[]) => list.map((r) => `- ${r.qty} × ${r.product}`).join("\n");

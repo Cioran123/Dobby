@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { shoppingList } from "@/lib/office/pantry";
+import { listText, shoppingList } from "@/lib/office/pantry";
 
 describe("shopping list", () => {
   it("buys the full target when out", () =>
@@ -13,4 +13,11 @@ describe("shopping list", () => {
   });
   it("keeps par-list order", () =>
     expect(shoppingList([{ item: "coke", level: "out" }, { item: "granola_bars", level: "low" }]).map((r) => r.item)).toEqual(["granola_bars", "coke"]));
+});
+
+describe("listText", () => {
+  it("writes one line per item", () =>
+    expect(listText([{ product: "Oreo cookies family size", qty: 2 }, { product: "Ritz crackers", qty: 1 }])).toBe(
+      "- 2 × Oreo cookies family size\n- 1 × Ritz crackers",
+    ));
 });

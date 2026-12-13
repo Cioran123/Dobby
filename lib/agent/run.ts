@@ -16,7 +16,7 @@ const SYSTEM = `You are a careful personal agent that does chores in a real brow
 - Never invent data. If you are logged out or blocked, call finish with success=false and say what the human must do.
 - Finish with finish(success, summary). Be honest: success only if the page confirms it.`;
 
-export type RunOptions = { userId?: string; maxSteps?: number; onStart?: (run: Run) => void };
+export type RunOptions = { userId?: string; maxSteps?: number; onStart?: (run: Run) => void; /** Appended to the task, e.g. a shopping list. */ input?: string };
 
 export async function runChore(choreId: string, opts: RunOptions = {}): Promise<Run> {
   initTracing();
@@ -32,7 +32,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
     patch({ traceId: getCurrentTraceId() });
     const { sessionId, viewerUrl } = await startAgentSession(profileId);
     patch({ sessionId, viewerUrl });
-    updateCurrentTrace({ tags: [choreId], metadata: { notteSessionId: sessionId, profileId } });
+    updateCurrentTrace({ tags: [choreId], metadata: { notteSessionId: sessionId, profileId, ...(opts.input && { input: opts.input }) } });
     opts.onStart?.(read().runs.find((r) => r.id === run.id)!);
     await notify(`Starting "${chore.title}". Watch live: ${config.appUrl}`);
 
@@ -43,7 +43,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
       const result = await generateText({
         model: model(),
         system: SYSTEM + (lessons.length ? `\n\nLessons from your previous runs of this chore:\n- ${lessons.join("\n- ")}` : ""),
-        prompt: chore.task,
+        prompt: opts.input ? `${chore.task}\n\nInputs for this run:\n${opts.input}` : chore.task,
         tools: buildTools(ctx),
         stopWhen: [stepCountIs(opts.maxSteps ?? 30), hasToolCall("finish")],
       });

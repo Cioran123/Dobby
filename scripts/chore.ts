@@ -1,5 +1,6 @@
 // Run a chore from the terminal (this is what runs inside the smol machine).
 //   npm run chore -- pay-electric-bill
+//   npm run chore -- restock-pantry "- 1 × Oreo cookies"   (optional input text, appended to the task)
 // Approvals: answer here, in the web UI, or by replying to the Photon message.
 import readline from "node:readline/promises";
 import { runChore } from "@/lib/agent/run";
@@ -7,9 +8,9 @@ import { chores } from "@/lib/agent/chores";
 import { read } from "@/lib/store";
 import { decide } from "@/lib/trust/approvals";
 
-const choreId = process.argv[2];
+const [choreId, input] = process.argv.slice(2);
 if (!choreId) {
-  console.log("Usage: npm run chore -- <chore-id>\n" + chores.map((c) => `  ${c.id}${c.template ? "  (template)" : ""}  ${c.title}`).join("\n"));
+  console.log("Usage: npm run chore -- <chore-id> [input text]\n" + chores.map((c) => `  ${c.id}${c.template ? "  (template)" : ""}  ${c.title}`).join("\n"));
   process.exit(1);
 }
 
@@ -27,7 +28,7 @@ const timer = process.stdin.isTTY
     }, 500)
   : undefined;
 
-const run = await runChore(choreId, { onStart: (r) => {
+const run = await runChore(choreId, { input, onStart: (r) => {
   runId = r.id;
   console.log(`run ${r.id} · notte session ${r.sessionId}\nwatch it live in the web app (npm run dev)`);
 } });
