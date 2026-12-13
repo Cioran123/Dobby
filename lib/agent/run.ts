@@ -53,7 +53,12 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
         // One action per turn, so the model sees each page before its next move. Ignored by other providers.
         providerOptions: { openai: { parallelToolCalls: false } },
       });
-      const notes = ctx.finished?.summary ?? result.text ?? "Stopped without calling finish.";
+      let notes = ctx.finished?.summary ?? result.text ?? "Stopped without calling finish.";
+      // Some models answer with {"success":…,"summary":"…"} as text instead of calling finish.
+      try {
+        const j = JSON.parse(notes);
+        if (typeof j?.summary === "string") notes = j.summary;
+      } catch {}
       // Cart chores: the cart page is the truth, for both the check and the report.
       let cart: Cart | undefined;
       let scrapeError: string | undefined;

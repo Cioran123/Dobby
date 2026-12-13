@@ -14,6 +14,7 @@
     "pantry": "tsx --env-file-if-exists=.env scripts/pantry.ts",
     "cleaning": "tsx --env-file-if-exists=.env scripts/cleaning.ts",
     "proactive": "tsx --env-file-if-exists=.env scripts/proactive.ts",
+    "trace-video": "tsx --env-file-if-exists=.env scripts/trace-video.ts",
     "doctor": "tsx --env-file-if-exists=.env scripts/doctor.ts",
     "test": "vitest run",
     "test:live": "tsx --env-file-if-exists=.env scripts/e2e-notte.ts",
