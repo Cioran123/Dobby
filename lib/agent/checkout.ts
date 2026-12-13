@@ -91,7 +91,6 @@ table{width:100%;border-collapse:collapse}td{padding:5px 0;border-bottom:1px sol
 export async function showSimulatedCheckout(sessionId: string, receipt: Receipt, holdMs = 8000): Promise<Receipt> {
   const r = { ...receipt, ref: `OK-${Math.random().toString(36).slice(2, 8).toUpperCase()}` };
   const s = notte().sessions;
-  await s.execute(sessionId, { type: "goto", url: "about:blank" });
   await s.execute(sessionId, { type: "evaluate_js", code: `document.open();document.write(${JSON.stringify(receiptHtml(r))});document.close()` });
   await new Promise((res) => setTimeout(res, holdMs));
   return r;
