@@ -46,7 +46,9 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
         system: SYSTEM + (lessons.length ? `\n\nLessons from your previous runs of this chore:\n- ${lessons.join("\n- ")}` : ""),
         prompt: opts.input ? `${chore.task}\n\nInputs for this run:\n${opts.input}` : chore.task,
         tools: buildTools(ctx),
-        stopWhen: [stepCountIs(opts.maxSteps ?? 30), hasToolCall("finish")],
+        stopWhen: [stepCountIs(opts.maxSteps ?? chore.maxSteps ?? 30), hasToolCall("finish")],
+        // One action per turn, so the model sees each page before its next move. Ignored by other providers.
+        providerOptions: { openai: { parallelToolCalls: false } },
       });
       // Don't trust the agent's word: ask Notte whether the final page confirms it.
       const { probability } = await notte().sessions.check(sessionId, { question: opts.input ? `${chore.successCheck}\n${opts.input}` : chore.successCheck });

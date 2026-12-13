@@ -19,6 +19,8 @@ export type ToolCtx = {
   sessionId: string;
   elements: Map<string, Element>;
   finished?: { success: boolean; summary: string };
+  /** Tail of this run's tool calls. One Notte session can't run two page operations at once (409), so calls go one at a time. */
+  queue?: Promise<unknown>;
 };
 
 const truncate = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n...[truncated]` : s);
@@ -30,9 +32,14 @@ function log(ctx: ToolCtx, name: string, input: unknown, output: unknown, blocke
   });
 }
 
-/** Wrap a tool body: traced span + step log. */
-function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise<O>) {
-  return async (input: I) => {
+/** Wrap a tool body: traced span + step log, run after the previous tool call on this ctx has finished. */
+export function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise<O>) {
+  return (input: I): Promise<O> => {
+    const run = (ctx.queue ?? Promise.resolve()).then(() => call(input));
+    ctx.queue = run.catch(() => {}); // a failed call must not block the ones after it
+    return run;
+  };
+  async function call(input: I) {
     const out = await traced({ name: `tool.${name}`, type: "tool" }, async (i: I) => {
       try {
         return await fn(i);
@@ -43,7 +50,7 @@ function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise<O>) {
     const blocked = typeof out === "object" && out !== null && "blocked" in out;
     log(ctx, name, input, out, blocked);
     return out;
-  };
+  }
 }
 
 // Form controls straight from the DOM. Notte's observe can miss bare <input>s with no label/id
