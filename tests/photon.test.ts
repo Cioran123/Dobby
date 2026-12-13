@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { allowedPhotonMessage, type PhotonEvent } from "@/lib/adapters/photon";
+import { allowedPhotonMessage, normHandle, type PhotonEvent } from "@/lib/adapters/photon";
 
 const allowed = ["+14155550100"];
 const agent = "+16285550199";
@@ -38,4 +38,10 @@ describe("Photon inbound allowlist", () => {
   it("drops other channels", () => expect(check(event({}, { platform: "sms" }))).toBeUndefined());
   it("drops non-text content", () => expect(check(event({}, { content: { type: "reaction" } }))).toBeUndefined());
   it("drops other event types", () => expect(check(event({ type: "message.delivered" }))).toBeUndefined());
+});
+
+describe("Photon handle normalization", () => {
+  it("strips phone punctuation", () => expect(normHandle("+1 (415) 555-0100")).toBe("+14155550100"));
+  it("lowercases emails", () => expect(normHandle(" Me@Example.com ")).toBe("me@example.com"));
+  it("survives non-strings", () => expect(normHandle(undefined)).toBe(""));
 });

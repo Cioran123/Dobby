@@ -4,15 +4,16 @@
 import { after } from "next/server";
 import { config } from "@/lib/config";
 import { verifyStandardWebhook } from "@/lib/adapters/webhooks";
-import { allowedPhotonMessage, firstDelivery, recordPhotonInbound, sendPhoton, type PhotonEvent } from "@/lib/adapters/photon";
+import { allowedPhotonMessage, dropPhotonEvent, recordPhotonInbound, seenPhoton, sendPhoton, type PhotonEvent } from "@/lib/adapters/photon";
 import { handleInboundText } from "@/lib/inbound";
 
 export const runtime = "nodejs";
 
 export async function POST(req: Request) {
   const raw = await req.text();
-  if (!config.photon.mock && !verifyStandardWebhook(config.photon.webhookSecret, req.headers, raw))
-    return new Response("bad signature", { status: 401 });
+  // Always verified, mock mode included: the sender allowlist only means something on a signed event,
+  // and "yes <id>" approves payments. No secret configured = no inbound messages.
+  if (!verifyStandardWebhook(config.photon.webhookSecret, req.headers, raw)) return new Response("bad signature", { status: 401 });
   let evt: PhotonEvent;
   try {
     evt = JSON.parse(raw) as PhotonEvent;
@@ -20,14 +21,15 @@ export async function POST(req: Request) {
     return new Response("bad json", { status: 400 });
   }
   const deliveryId = req.headers.get("webhook-id") ?? evt.id ?? "";
-  if (deliveryId && !firstDelivery(deliveryId)) return new Response(null, { status: 204 });
-
   const msg = allowedPhotonMessage(evt);
+  if (seenPhoton([deliveryId, msg?.id ?? ""])) return new Response(null, { status: 204 });
   if (!msg) {
     if (evt.type === "message.received") console.log(`[photon] dropped event ${deliveryId}: not an allowed sender/channel`);
+    dropPhotonEvent(deliveryId);
     return new Response(null, { status: 204 });
   }
-  const text = recordPhotonInbound(msg);
+  // Marked handled only once it is stored, so a failure here returns 500 and Photon's retry still gets through.
+  const text = recordPhotonInbound(msg, deliveryId);
   console.log(`[photon] message ${msg.id} accepted`);
   after(async () => {
     try {

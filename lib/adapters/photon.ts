@@ -53,7 +53,12 @@ export type PhotonMessage = {
 /** A webhook event (`message.received` carries the message under `data.object`). */
 export type PhotonEvent = { id?: string; type: string; data?: { object?: unknown } };
 
-const norm = (handle: string | undefined) => (handle ?? "").trim().toLowerCase();
+/** Lowercase emails; strip spaces, dashes, dots and parentheses from phone numbers so "+1 415-555-0100" matches E.164. */
+export const normHandle = (handle: unknown) => {
+  const h = String(handle ?? "").trim().toLowerCase();
+  return /^[+\d][\d\s().-]*$/.test(h) ? h.replace(/[\s().-]/g, "") : h;
+};
+const norm = normHandle;
 
 /**
  * Return the message only if it is plain text on iMessage, from an allowed human, to this project's agent,
@@ -67,27 +72,35 @@ export function allowedPhotonMessage(evt: PhotonEvent, allowed = config.photon.a
   if (m.sentBy?.kind !== "human" || m.receivedBy?.kind !== "agent" || m.sentBy.id === m.receivedBy.id) return undefined;
   if (agentHandle && norm(m.receivedBy.handle) !== norm(agentHandle)) return undefined;
   if (!allowed.includes(norm(m.sentBy.handle))) return undefined;
-  if (m.content?.type !== "text" || !m.content.text?.trim()) return undefined;
+  if (m.content?.type !== "text" || typeof m.content.text !== "string" || !m.content.text.trim()) return undefined;
   return m as PhotonMessage;
 }
 
-/** Store an allowed inbound message and remember its conversation, so later updates go back to it. */
-export function recordPhotonInbound(m: PhotonMessage): string {
+/** Already handled? Checks the webhook delivery ID (reused on retries) and the message ID (same message, other delivery). */
+export function seenPhoton(ids: string[]): boolean {
+  const seen = read().photonDeliveries ?? [];
+  return ids.some((i) => i && seen.includes(i));
+}
+
+/** Remember these IDs as handled, so retries and re-deliveries are skipped. */
+export function markPhotonSeen(db: { photonDeliveries?: string[] }, ids: string[]) {
+  const seen = (db.photonDeliveries ??= []);
+  for (const i of ids) if (i && !seen.includes(i)) seen.push(i);
+  if (seen.length > 1000) seen.splice(0, seen.length - 1000);
+}
+
+/** Store an allowed inbound message, remember its conversation, and mark it handled, in one write. */
+export function recordPhotonInbound(m: PhotonMessage, deliveryId = ""): string {
   const text = m.content!.text!;
   update((db) => {
     db.photonSpace = { spaceId: m.space.id, senderId: m.receivedBy.id };
     db.messages.push({ id: id("msg"), channel: "photon", direction: "in", text, from: m.sentBy.id, at: now() });
+    markPhotonSeen(db, [deliveryId, m.id]);
   });
   return text;
 }
 
-/** True the first time a webhook delivery ID is seen. Photon retries reuse the ID. */
-export function firstDelivery(webhookId: string): boolean {
-  return update((db) => {
-    const seen = (db.photonDeliveries ??= []);
-    if (seen.includes(webhookId)) return false;
-    seen.push(webhookId);
-    if (seen.length > 500) seen.splice(0, seen.length - 500);
-    return true;
-  });
+/** Mark a dropped event handled too, so Photon's retries of it are not logged again. */
+export function dropPhotonEvent(deliveryId: string) {
+  if (deliveryId) update((db) => markPhotonSeen(db, [deliveryId]));
 }
