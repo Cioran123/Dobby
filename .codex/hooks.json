@@ -1,0 +1,10 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "\"$(git rev-parse --show-toplevel)\"/tools/board-hook session codex", "timeout": 20, "statusMessage": "Checking team board" }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "\"$(git rev-parse --show-toplevel)\"/tools/board-hook prompt", "timeout": 20, "statusMessage": "Checking team board" }] }
+    ]
+  }
+}

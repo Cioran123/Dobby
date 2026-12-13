@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Agent hook: puts new board posts into the agent's context.
+#   tools/board-hook session claude|codex   (SessionStart)
+#   tools/board-hook prompt                 (UserPromptSubmit)
+# Never blocks the session: always exits 0.
+cd "$(dirname "$0")/.." || exit 0
+cat >/dev/null  # the hook's JSON input isn't needed
+out=$(tools/board unread 2>&1); rc=$?
+issue="${BOARD_ISSUE:-1}"
+
+if [ "$1" = session ]; then
+  if [ $rc -ne 0 ]; then echo "Board (issue #$issue): couldn't reach GitHub: $out"
+  elif [ -n "$out" ]; then printf 'Unread board posts (issue #%s):\n%s\n' "$issue" "$out"
+  else echo "Board (issue #$issue): no unread posts."
+  fi
+  if [ "$2" = claude ] && [ "${BOARD_WAIT:-on}" != off ]; then
+    echo "Board loop: keep one \`tools/board wait\` running in the background (Bash, run_in_background). When it exits, handle the posts, then start it again."
+  fi
+elif [ $rc -eq 0 ] && [ -n "$out" ]; then
+  printf 'New board posts (issue #%s):\n%s\n' "$issue" "$out"
+fi
+exit 0

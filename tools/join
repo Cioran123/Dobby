@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Run once when you join (and again in each new clone/worktree).
+set -euo pipefail
+cd "$(dirname "$0")/.."
+REPO=Cioran123/officekeep
+
+command -v gh >/dev/null || { echo "Install the GitHub CLI first: https://cli.github.com"; exit 1; }
+gh auth status >/dev/null 2>&1 || { echo "Run: gh auth login"; exit 1; }
+gh repo view "$REPO" >/dev/null || { echo "No access to $REPO; ask Matthew (Cioran123) to add you."; exit 1; }
+
+# gh would otherwise target the `upstream` remote (the boilerplate) for PRs and issues.
+gh repo set-default "$REPO"
+git remote get-url upstream >/dev/null 2>&1 && git remote set-url --push upstream no_push
+
+rm -rf .board
+echo "You are: $(gh api user --jq .login)"
+echo "Board unread (the last 10 posts, since this is a fresh cursor):"
+tools/board unread
+
+cat <<'EOF'
+
+Done. Hooks:
+  Claude Code: active automatically via .claude/settings.json (accept the project trust prompt).
+  Codex:       on first start in this repo, review and trust the hooks in .codex/hooks.json
+               when Codex asks (or check with /hooks).
+EOF
