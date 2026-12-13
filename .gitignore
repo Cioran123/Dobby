@@ -9,3 +9,4 @@ next-env.d.ts
 tsconfig.tsbuildinfo
 artifacts
 .board
+demo-videos/

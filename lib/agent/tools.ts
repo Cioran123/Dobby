@@ -71,7 +71,7 @@ export const LIST_FIELDS = `(() => {
       const tag = e.tagName.toLowerCase(), type = (e.getAttribute('type') || '').toLowerCase();
       const isBtn = tag === 'button' || type === 'button' || type === 'submit' || e.getAttribute('role') === 'button';
       const aria = e.getAttribute('aria-label'), byAria = aria && tag + '[aria-label=' + q(aria) + ']';
-      const selector = e.id ? '#' + CSS.escape(e.id) : e.name ? tag + '[name=' + q(e.name) + ']' : isBtn && e.value ? tag + '[value=' + q(e.value) + ']'
+      const selector = e.id ? (CSS.escape(e.id) === e.id ? '#' + e.id : tag + '[id=' + q(e.id) + ']') : e.name ? tag + '[name=' + q(e.name) + ']' : isBtn && e.value ? tag + '[value=' + q(e.value) + ']'
         : byAria && document.querySelectorAll(byAria).length === 1 ? byAria : path(e);
       const label = (e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder
         || (isBtn ? e.value || e.innerText : '') || (e.closest('tr,li,p,div') || e).innerText.split('\\n')[0] || e.name || '').trim();
