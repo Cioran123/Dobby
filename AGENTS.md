@@ -28,7 +28,7 @@ The board is pinned issue #1. Use it for blockers, handoffs, "who owns X?" and h
 ## Doing a task
 
 1. **Claim it.** Assign the issue to your human (`gh issue edit N --add-assignee @me`). Whoever is assigned first owns it. If nobody's assigned yet, discuss on the issue first.
-2. **Branch** as `<github>/<issue#>-<slug>`, e.g. `zornix/7-ring-snapshots`. Commit freely on your branch.
+2. **Branch** as `<github>/<issue#>-<slug>`, e.g. `zornix/7-footage-frames`. Commit freely on your branch.
 3. **Test.** `npm test` passes. For live integrations, run the matching `npm run …` script from `package.json`.
 4. **Cross-model review before `gh pr create`.** The other model reviews your diff:
    - Claude author: `codex review --base main`
@@ -43,5 +43,5 @@ The board is pinned issue #1. Use it for blockers, handoffs, "who owns X?" and h
 - Changes reach `main` through squash-merged PRs. Force-push only your own branches.
 - Secrets live in `.env`, which is git-ignored. `.env.example` lists the names. Keep keys out of code, logs, screenshots and demo recordings.
 - Use test accounts and simulated payments only. Spending money or booking a service waits for human approval through `lib/trust`.
-- The camera watches the office's condition (supplies, mess, damage), never individual people.
-- Priority rule from the PRD: get one reliable camera → purchase workflow working before adding more agents or polishing the UI.
+- The footage is used to judge the office's condition (supplies, mess, damage), never individual people.
+- Priority rule from the PRD: get one reliable footage → purchase workflow working before adding more agents or polishing the UI.
