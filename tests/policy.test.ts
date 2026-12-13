@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { checkSpend, isSensitiveLabel, pageMismatch } from "@/lib/trust/policy";
+import { checkSpend, isNeverClick, isSensitiveLabel, pageMismatch } from "@/lib/trust/policy";
 
 const limits = { maxPerPaymentUsd: 100, maxDailyUsd: 150, allowedPayees: [] as string[] };
 
@@ -23,6 +23,16 @@ describe("sensitive buttons", () => {
     expect(isSensitiveLabel(l)).toBe(true));
   it.each(["Bill Pay", "Transfer Funds", "Payments", "Accounts Overview", "Payee Name", "Next", "Search"])("%s does not", (l) => expect(isSensitiveLabel(l)).toBe(false));
 });
+
+describe("never-click", () => {
+  it.each(["Place order", "Place your order", "Place Order Now", "Submit order", "Complete order", "Complete purchase", "Pay now",
+    "Pay $48.20", "Pay", "Buy now", "Confirm order", "Confirm purchase", "Confirm and pay", "Pay with PayPal", "Place\u00a0order", "Place\n  order", "Complete payment", "Confirm payment"])("%s is never clicked", (l) =>
+    expect(isNeverClick(l)).toBe(true));
+  it.each(["Add to cart", "Add", "Checkout", "Continue to checkout", "Proceed to checkout", "Review order", "View cart", "Bill Pay",
+    "Pay Bills", "Send Payment", "Payments"])("%s is allowed", (l) => expect(isNeverClick(l)).toBe(false));
+});
+
+it("normalizes DOM whitespace in sensitive labels", () => expect(isSensitiveLabel("Continue\u00a0to\ncheckout")).toBe(true));
 
 describe("page cross-check", () => {
   const page = "Bill Payment Service\nBay Power & Light\n556677\n42.50";

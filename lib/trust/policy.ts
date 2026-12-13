@@ -10,8 +10,18 @@ const SENSITIVE = /\b(pay|payment|send|submit|confirm|place order|purchase|buy|c
 /** Menu/nav labels that contain those words but only open a page. Extend for your target site. */
 const NAVIGATION = /^(bill ?pay|pay bills|payments?|payment history|billing|transfer funds|transfers|disputes|subscriptions?)$/i;
 
+/** Final-commit buttons on a store checkout. Never clicked, even with an approval: a human places the order. */
+const NEVER_CLICK = /\b(place (your )?order|submit (your )?order|complete (your )?(order|purchase)|confirm (your )?(order|purchase)|confirm (and|&) pay|(complete|confirm|submit|make) (your )?payment|buy now)\b|^pay\b(?! ?bills?\b)/i;
+
+// DOM labels can carry line breaks and non-breaking spaces ("Place\u00a0order").
+const norm = (label: string) => label.replace(/\s+/g, " ").trim();
+
+export function isNeverClick(label: string): boolean {
+  return NEVER_CLICK.test(norm(label));
+}
+
 export function isSensitiveLabel(label: string): boolean {
-  const l = label.trim();
+  const l = norm(label);
   return SENSITIVE.test(l) && !NAVIGATION.test(l);
 }
 
