@@ -17,7 +17,8 @@ const SYSTEM = `You are a careful personal agent that does chores in a real brow
 - Never invent data. If you are logged out or blocked, call finish with success=false and say what the human must do.
 - Finish with finish(success, summary). Be honest: success only if the page confirms it.`;
 
-export type RunOptions = { userId?: string; maxSteps?: number; onStart?: (run: Run) => void; /** Appended to the task, e.g. a shopping list. */ input?: string };
+export type RunOptions = { userId?: string; maxSteps?: number; onStart?: (run: Run) => void; /** Appended to the task, e.g. a shopping list. */ input?: string;
+  /** Skip the Starting/Done notifies: the caller (runUntilSuccess) sends its own. */ quiet?: boolean };
 
 export async function runChore(choreId: string, opts: RunOptions = {}): Promise<Run> {
   initTracing();
@@ -36,7 +37,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
     patch({ sessionId, viewerUrl });
     updateCurrentTrace({ tags: [choreId], metadata: { notteSessionId: sessionId, profileId, ...(opts.input && { input: opts.input }) } });
     opts.onStart?.(read().runs.find((r) => r.id === run.id)!);
-    await notify(`Starting "${chore.title}". Watch live: ${config.appUrl}`);
+    if (!opts.quiet) await notify(`Starting "${chore.title}". Watch live: ${config.appUrl}`);
 
     const ctx: ToolCtx = { runId: run.id, sessionId, elements: new Map() };
     try {
@@ -93,8 +94,10 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
   });
 
   const done = read().runs.find((r) => r.id === run.id)!;
-  await notify(`${done.status === "succeeded" ? "Done" : "Failed"}: ${chore.title}. ${done.summary ?? done.error ?? ""}`);
-  await learnFromRun(done).catch((e) => console.error("[learn]", e instanceof Error ? e.message : e));
+  if (!opts.quiet) await notify(`${done.status === "succeeded" ? "Done" : "Failed"}: ${chore.title}. ${done.summary ?? done.error ?? ""}`);
+  await flushTraces(); // so learnFromRun can fetch this run's spans
+  const lessons = await learnFromRun(done).catch((e) => void console.error("[learn]", e instanceof Error ? e.message : e));
+  if (lessons) patch({ lessons });
   await flushTraces();
   return read().runs.find((r) => r.id === run.id)!;
 }

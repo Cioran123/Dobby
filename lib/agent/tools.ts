@@ -283,7 +283,13 @@ export function buildTools(ctx: ToolCtx) {
       description: "End the run. Call exactly once, with an honest summary of what happened.",
       inputSchema: z.object({ success: z.boolean(), summary: z.string() }),
       execute: step(ctx, "finish", async (input: { success: boolean; summary: string }) => {
-        ctx.finished = input;
+        // Some models wrap the summary in JSON ({"success":…,"summary":"…"}); keep only the text.
+        let summary = input.summary;
+        try {
+          const j = JSON.parse(summary);
+          if (typeof j?.summary === "string") summary = j.summary;
+        } catch {}
+        ctx.finished = { ...input, summary };
         return { ok: true };
       }),
     }),

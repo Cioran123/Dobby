@@ -1,8 +1,9 @@
-// Pantry demo: footage → stock levels → shopping list → restock-pantry chore (Walmart cart, approval, never pays).
+// Pantry demo: footage → stock levels → shopping list → restock-pantry chore, retried until it works (Walmart cart, never pays) → saved as a Notte Function.
 //   npm run pantry                       (footage/pantry-restock.mp4)
 //   npm run pantry -- path/to/video.mp4
 import { detectPantry, shoppingList, listText, pantryStock } from "@/lib/office/pantry";
 import { initTracing, observe, flushTraces } from "@/lib/tracing";
+import { runUntilSuccess } from "@/lib/agent/attempts";
 
 const video = process.argv[2] ?? "footage/pantry-restock.mp4";
 initTracing();
@@ -20,6 +21,13 @@ if (!list.length) {
 }
 console.log(`\nShopping list:\n${listText(list)}\n`);
 
-// Hand off to the chore CLI (approvals, run JSON, exit code): it reads its args from argv.
-process.argv = [process.argv[0], "scripts/chore.ts", "restock-pantry", listText(list)];
-await import("./chore");
+const res = await runUntilSuccess("restock-pantry", { input: listText(list) });
+await flushTraces();
+console.log(JSON.stringify({
+  status: res.run.status,
+  attempts: res.attempts,
+  summary: res.run.summary ?? res.run.error,
+  function: res.fn ?? (res.fnError ? { error: res.fnError } : undefined),
+  traceIds: [...new Set(res.runs.map((r) => r.traceId).filter(Boolean))],
+}, null, 2));
+process.exit(res.run.status === "succeeded" ? 0 : 1);
