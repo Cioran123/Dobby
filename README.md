@@ -51,6 +51,11 @@ npm run vm -- pantry                   # same in a smol cloud microVM (needs SMO
 
 `npm run vm` keeps API keys on the host: the VM sees placeholders that smol swaps for the real keys only on HTTPS calls to their API hosts, and its egress is limited to those hosts. Its runs and lessons are merged into the host `.data/db.json`.
 
+From your phone (Photon): the app starts the same VM job and texts its progress back to the conversation.
+1. Set `PHOTON_API_KEY`, `PHOTON_PROJECT_ID`, `PHOTON_WEBHOOK_SECRET` and `PHOTON_ALLOWED_SENDERS` (plus `SMOL_API_KEY`), then `npm run dev`.
+2. Tunnel it (`npx cloudflared tunnel --url http://localhost:3000`) and register `<tunnel>/api/photon/webhook` in the Photon dashboard.
+3. Text the agent "restock the pantry". Rehearse without a phone: `npm run test:e2e-photon` (signed fake webhook, prints the replies).
+
 It reads `footage/pantry-restock.mp4`, compares the stocked first frame with the last one, prints what's low or out and the shopping list, then runs the `restock-pantry` chore: Notte fills a Walmart cart and asks for approval (terminal y/N, web app or Photon). It never pays; the trust gate blocks every place-order button.
 
 ## How it works

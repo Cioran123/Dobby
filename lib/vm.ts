@@ -6,7 +6,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Machine } from "smolmachines";
-import { read, update, type Lesson, type Run } from "./store";
+import { read, update, type Lesson, type Message, type Run } from "./store";
 
 const hostOf = (url: string) => new URL(url).hostname;
 const env = process.env;
@@ -40,7 +40,7 @@ function machineConfig() {
   // Non-secret settings pass through as plain env vars.
   const vars: Record<string, string> = { DATA_DIR: "/app/.data", NOTTE_SDK_DISABLE_VERSION_CHECK: "1" };
   for (const v of ["LLM_PROVIDER", "LLM_MODEL", "LLM_BASE_URL", "MAX_PER_PAYMENT_USD", "MAX_DAILY_USD", "ALLOWED_PAYEES",
-    "APPROVAL_TIMEOUT_SEC", "APP_URL", "TRACEROOT_HOST_URL", "PHOTON_PROJECT_ID", "PHOTON_SPACE_ID", "PRIMITIVE_FROM",
+    "APPROVAL_TIMEOUT_SEC", "APP_URL", "TRACEROOT_HOST_URL", "PHOTON_PROJECT_ID", "PHOTON_SPACE_ID", "PHOTON_MOCK", "PRIMITIVE_MOCK", "PRIMITIVE_FROM",
     "NOTIFY_EMAIL", "NOTTE_VIEWPORT_WIDTH", "NOTTE_VIEWPORT_HEIGHT", "NOTTE_PROXY_COUNTRY", "NOTTE_PROXY_CITY",
     "OFFICE_ADDRESS", "PANTRY_BUDGET_USD"])
     if (env[v]) vars[v] = env[v]!;
@@ -61,7 +61,8 @@ export async function runInVm(args: string[], opts: { log?: (s: string) => void;
   if (!env.SMOL_API_KEY) throw new Error("SMOL_API_KEY is not set");
   const { credentials, hosts, vars } = machineConfig();
   const host = read();
-  const seed = { lessons: host.lessons, ...(host.functions ? { functions: host.functions } : {}) };
+  // photonSpace: the VM's progress messages go to the conversation that asked for the job.
+  const seed = { lessons: host.lessons, ...(host.functions ? { functions: host.functions } : {}), ...(host.photonSpace ? { photonSpace: host.photonSpace } : {}) };
   const tgz = tarball();
 
   const t0 = Date.now();
@@ -102,13 +103,15 @@ npx tsx scripts/pantry.ts ${q}`;
     // Merge the VM's state back so the web app shows the run.
     let runs: Run[] = [];
     try {
-      const vm = JSON.parse((await m.readFile("/app/.data/db.json")).toString()) as { runs?: Run[]; lessons?: Lesson[]; functions?: unknown };
+      const vm = JSON.parse((await m.readFile("/app/.data/db.json")).toString()) as { runs?: Run[]; lessons?: Lesson[]; functions?: unknown; messages?: Message[] };
       update((db) => {
         const known = new Set(db.runs.map((r) => r.id));
         runs = (vm.runs ?? []).filter((r) => !known.has(r.id));
         db.runs.push(...runs);
         const seen = new Set(db.lessons.map((l) => `${l.choreId}\n${l.text}`));
         db.lessons.push(...(vm.lessons ?? []).filter((l) => !seen.has(`${l.choreId}\n${l.text}`)));
+        const msgs = new Set(db.messages.map((x) => x.id));
+        db.messages.push(...(vm.messages ?? []).filter((x) => !msgs.has(x.id)));
         if (vm.functions) db.functions = vm.functions as typeof db.functions;
       });
     } catch (e) {
