@@ -47,6 +47,8 @@ type DB = {
   messages: Message[];
   /** Where to send Photon updates. Captured from the first inbound message. */
   photonSpace?: { spaceId: string; senderId?: string };
+  /** Photon webhook delivery IDs already handled (retries reuse them). */
+  photonDeliveries?: string[];
 };
 
 const empty = (): DB => ({ users: [], sites: [], runs: [], approvals: [], lessons: [], messages: [] });

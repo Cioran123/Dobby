@@ -28,6 +28,15 @@ export const config = {
     webhookSecret: process.env.PHOTON_WEBHOOK_SECRET ?? "",
     // Space (conversation) the agent reports to. Set after the first inbound message, or by hand.
     spaceId: process.env.PHOTON_SPACE_ID ?? "",
+    // The agent's own iMessage number (receivedBy.handle). Empty = accept any agent line in this project.
+    agentHandle: process.env.PHOTON_AGENT_HANDLE ?? "",
+    // Only these senders (phone in E.164, or Apple-account email) can talk to the agent and approve payments.
+    // Empty = nobody: inbound messages are dropped.
+    allowedSenders: [process.env.PHOTON_ALLOWED_SENDERS, process.env.PHOTON_TEST_SENDER]
+      .join(",")
+      .split(",")
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean),
     mock: bool(process.env.PHOTON_MOCK) || !process.env.PHOTON_API_KEY,
   },
   primitive: {
