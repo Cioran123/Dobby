@@ -20,7 +20,16 @@ export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3 
     await notify(`On it: ${chore.title}. I'll keep trying until it works (max ${maxAttempts} attempts).${sandbox ? `\n${sandbox}` : ""}`);
     const runs: Run[] = [];
     for (let i = 1; i <= maxAttempts; i++) {
-      const run = await runChore(choreId, { input, quiet: true }).catch(
+      const run = await runChore(choreId, {
+        input,
+        quiet: true,
+        // Visibility: the full live-view link (it carries an interactive token) goes only to this terminal;
+        // the phone gets the console link, which needs a Notte login, and the trace id.
+        onStart: (r) => {
+          console.log(`[live] attempt ${i} browser: ${r.viewerUrl}\n[live] trace: ${r.traceId} (https://app.traceroot.ai)`);
+          void notify(`👀 Attempt ${i}: watch the browser at https://console.notte.cc/sessions/${r.sessionId} · trace ${r.traceId} on app.traceroot.ai`);
+        },
+      }).catch(
         (e): Run => ({ id: `attempt-${i}`, userId: "me", choreId, status: "failed", steps: [], error: msg(e), startedAt: now() }),
       );
       runs.push(run);
