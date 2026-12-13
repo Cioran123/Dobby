@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Run a chore inside a smol machine (microVM).
 #   ./smol/run.sh pay-electric-bill
+#   ./smol/run.sh restock-pantry "- 1 × Oreo cookies"   (extra args go to scripts/chore.ts)
+#   ./smol/run.sh pantry [video.mp4]                      (footage → list → restock-pantry, scripts/pantry.ts)
 #
 # - API keys never enter the VM: smolvm hands the guest a placeholder and swaps in the real value
 #   only on HTTPS requests to the matching host (--credential).
@@ -10,7 +12,7 @@
 #   (npm run dev) or right here in the terminal.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-CHORE="${1:-pay-electric-bill}"
+[ $# -eq 0 ] && set -- pay-electric-bill
 SMOLVM="${SMOLVM:-$(command -v smolvm || echo "$HOME/.local/bin/smolvm")}"
 [ -f .env ] && { set -a; . ./.env; set +a; }
 mkdir -p .data
@@ -40,11 +42,16 @@ for v in LLM_PROVIDER LLM_MODEL LLM_BASE_URL MAX_PER_PAYMENT_USD MAX_DAILY_USD A
          OFFICE_ADDRESS PANTRY_BUDGET_USD; do
   [ -n "${!v:-}" ] && envs+=(-e "$v=${!v}")
 done
+# pantry needs ffmpeg, which node:24-alpine lacks: install it from the Alpine mirror.
+script=scripts/chore.ts; setup=
+if [ "$1" = pantry ]; then
+  shift; script=scripts/pantry.ts; setup="apk add --no-cache ffmpeg >/dev/null &&"; hosts+=(dl-cdn.alpinelinux.org)
+fi
 allow=(); for h in "${hosts[@]}"; do allow+=(--allow-host "$h"); done
 tty=(); [ -t 0 ] && tty=(-it)
 
 exec "$SMOLVM" machine run --image node:24-alpine "${tty[@]}" \
   "${allow[@]}" "${creds[@]}" "${envs[@]}" \
   -v "$PWD:/src:ro" -v "$PWD/.data:/data" \
-  -- sh -c "mkdir -p /app && cd /src && tar --exclude=./node_modules --exclude=./.next --exclude=./.data --exclude='./.env*' -cf - . | tar -xf - -C /app \
-    && cd /app && npm ci --no-audit --no-fund --loglevel=error && npx tsx scripts/chore.ts $CHORE"
+  -- sh -c "$setup mkdir -p /app && cd /src && tar --exclude=./node_modules --exclude=./.next --exclude=./.data --exclude='./.env*' --exclude='./footage/*.mov' -cf - . | tar -xf - -C /app \
+    && cd /app && npm ci --no-audit --no-fund --loglevel=error && npx tsx $script \"\$@\"" sh "$@"
