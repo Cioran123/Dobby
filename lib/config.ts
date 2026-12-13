@@ -53,6 +53,11 @@ export const config = {
     mock: bool(process.env.PRIMITIVE_MOCK) || !process.env.PRIMITIVE_API_KEY,
   },
   traceroot: { enabled: Boolean(process.env.TRACEROOT_API_KEY) && process.env.TRACEROOT_ENABLED !== "false" },
+  office: {
+    // Delivery/pickup location for store orders. Not secret.
+    address: process.env.OFFICE_ADDRESS || "1 Market St, San Francisco, CA 94105",
+    pantryBudgetUsd: num(process.env.PANTRY_BUDGET_USD, 80),
+  },
   appUrl: process.env.APP_URL ?? "http://localhost:3000",
   dataDir: process.env.DATA_DIR ?? ".data",
 };
