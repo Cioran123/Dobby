@@ -3,12 +3,13 @@
 //
 // Trust gate: any click on a button that commits money or an irreversible change (see isSensitiveLabel)
 // is blocked unless this run holds an approved, unused approval. One approval = one commit click.
+// Place-order / pay buttons (see isNeverClick) are blocked always, even with an approval.
 import { tool } from "ai";
 import { z } from "zod";
 import { notte } from "../notte";
 import { observe as traced } from "../tracing";
 import { update, now } from "../store";
-import { isSensitiveLabel, pageMismatch } from "../trust/policy";
+import { isNeverClick, isSensitiveLabel, pageMismatch } from "../trust/policy";
 import { consumeApproval, requestApproval } from "../trust/approvals";
 import { latestInboundEmails } from "../adapters/primitive";
 
@@ -102,10 +103,15 @@ async function labelFor(ctx: ToolCtx, ref: string): Promise<string | undefined> 
 }
 
 /** Block commit clicks without an approval. Fails closed: unknown targets are refused, without using up the approval. */
-async function gate(ctx: ToolCtx, ref: string, operation: string) {
+export async function gate(ctx: ToolCtx, ref: string, operation: string) {
   const label = await labelFor(ctx, ref);
   if (label === undefined)
     return { blocked: true, message: `No element matches "${ref}". Use an id or selector exactly as listed by observe.` };
+  if (isNeverClick(label))
+    return {
+      blocked: true,
+      message: `"${label}" places an order or pays. OfficeKeep never does that. Stop here and finish with the cart contents and total so the human can place the order.`,
+    };
   if (operation !== "PRESS_ENTER" && !isSensitiveLabel(label)) return undefined;
   if (consumeApproval(ctx.runId)) return undefined;
   return {
