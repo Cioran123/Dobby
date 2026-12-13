@@ -21,6 +21,8 @@ export type Chore = {
   template?: boolean;
   /** Needs input text (e.g. a shopping list) to run. */
   needsInput?: boolean;
+  /** LLM step budget. Default 30. */
+  maxSteps?: number;
 };
 
 export const chores: Chore[] = [
@@ -45,17 +47,19 @@ export const chores: Chore[] = [
     loginUrl: "https://www.walmart.com/account/login",
     startUrl: "https://www.walmart.com/",
     needsInput: true,
+    maxSteps: 60,
     task: [
       "Build a Walmart grocery cart for the office pantry from the shopping list in the inputs. You never pay: a human places the order.",
-      `1. First set the store to the office ZIP so prices and stock are local (office: ${config.office.address}). Open "How do you want your items?" at the top; in that dialog click the store button (e.g. "<Town> Supercenter <address>") to open the store finder, or "Add address"; type the office ZIP into the search/ZIP box, submit, and pick the nearest store. Close popups. If after a few tries you still can't change it, continue with the default store and report that.`,
-      "2. For each list item: search it (https://www.walmart.com/search?q=<words>), pick the named product, or a close substitute of similar size and price (report it as a swap). Skip out-of-stock items and report them. Click its \"Add\" button and bring the quantity to the requested number.",
-      `3. Open https://www.walmart.com/cart and read the subtotal. If it is over $${config.office.pantryBudgetUsd}, remove the least essential items until it is under, and report what you dropped.`,
+      `1. The store follows the browser's location and may not be near the office (${config.office.address}). That is NOT a reason to stop. Make at most one attempt to set the office ZIP via "How do you want your items?"; if it doesn't take, shop at the shown store and report which one. Close popups and the Spanish banner if they get in the way.`,
+      "2. For each list item: goto https://www.walmart.com/search?q=<words>, observe, and pick the named product or a close substitute of similar size and price (report it as a swap). Prefer items sold by Walmart over marketplace sellers with marked-up prices. Skip out-of-stock items and report them. Click its \"Add\" button. If the list asks for N > 1: observe (the Add button turns into a quantity stepper) and click its \"Increase quantity\" (+) button N-1 times, then observe to confirm the number. Never claim a quantity you did not see on the page.",
+      `3. Open https://www.walmart.com/cart and check each item's quantity matches the list (fix it with the stepper there if not) and read the subtotal. If it is over $${config.office.pantryBudgetUsd}, remove the least essential items until it is under, and report what you dropped.`,
       '4. Call request_approval with action "grocery cart (you place the order)", payee "Walmart", amountUsd = the cart subtotal exactly as shown on the page, reason = a one-line cart summary.',
-      '5. If approved, click "Continue to checkout" and stop at the review page. If a sign-in page appears instead, go back to https://www.walmart.com/cart and stop there. If not approved, stay on the cart.',
+      '5. The job is a cart ready for the human. An expired or denied approval does not change that: report the approval outcome and still finish with success=true if the cart holds the items. If approved, click "Continue to checkout" and stop at the review page. If a sign-in page appears instead, go back to https://www.walmart.com/cart and stop there. If not approved, stay on the cart.',
       'NEVER click "Place order" or anything that pays.',
       "Finish with a summary: items and quantities, subtotal, swaps, out-of-stock or dropped items, and the cart link https://www.walmart.com/cart. If you are not signed in, say so: a guest cart dies with this browser, so the human must connect the site for the cart to reach them.",
     ].join("\n"),
-    successCheck: `Does the page show a Walmart cart or checkout review page with items from the shopping list below in it and a subtotal of $${config.office.pantryBudgetUsd} or less?`,
+    // Walmart's cart collapses items into thumbnails, so the check can't demand item names.
+    successCheck: `Does the page show a non-empty Walmart cart or checkout review page (item count above 0) with a subtotal of $${config.office.pantryBudgetUsd} or less? Items may appear only as thumbnails or counts; the shopping list below is context.`,
   },
   {
     id: "cancel-membership",
