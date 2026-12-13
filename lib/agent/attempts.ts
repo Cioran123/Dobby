@@ -16,7 +16,8 @@ export type AttemptsResult = { run: Run; attempts: number; runs: Run[]; fn?: { i
 export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3 }: { input?: string; maxAttempts?: number } = {}): Promise<AttemptsResult> {
   const chore = getChore(choreId);
   return observe({ name: `attempts.${choreId}`, type: "agent" }, async () => {
-    await notify(`On it: ${chore.title}. I'll keep trying until it works (max ${maxAttempts} attempts).`);
+    const sandbox = process.env.OFFICEKEEP_SANDBOX; // set by lib/vm.ts inside the VM
+    await notify(`On it: ${chore.title}. I'll keep trying until it works (max ${maxAttempts} attempts).${sandbox ? `\n${sandbox}` : ""}`);
     const runs: Run[] = [];
     for (let i = 1; i <= maxAttempts; i++) {
       const run = await runChore(choreId, { input, quiet: true }).catch(

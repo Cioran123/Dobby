@@ -47,12 +47,20 @@ function machineConfig() {
   return { credentials, hosts, vars };
 }
 
+// Proof of containment, checked from inside the guest right before the agent starts. It's printed and becomes
+// part of the agent's first Photon message (OFFICEKEEP_SANDBOX, read by lib/agent/attempts.ts).
+const CONTAINMENT = `k=$(printf %s "$OPENAI_API_KEY" | cut -c1-12)
+if wget -q -T 5 -O /dev/null https://example.com 2>/dev/null; then net="example.com REACHABLE"; else net="example.com blocked"; fi
+if [ -e /app/.env ]; then envf=".env PRESENT"; else envf="no .env inside"; fi
+export OFFICEKEEP_SANDBOX="🔒 Running in an isolated smol microVM ($VM_NAME). Keys stay outside: the agent sees OPENAI_API_KEY=$k…. Internet is blocked except $VM_HOSTS ($net). $envf. The VM is deleted when the job ends."
+echo "[vm] $OFFICEKEEP_SANDBOX"`;
+
 /** Run `scripts/pantry.ts <args>` in a fresh cloud VM, stream its output, merge its runs/lessons back. */
 export async function runInVm(args: string[], opts: { log?: (s: string) => void; timeoutSec?: number } = {}) {
   const log = opts.log ?? ((s: string) => process.stdout.write(s));
   if (!env.SMOL_API_KEY) throw new Error("SMOL_API_KEY is not set");
   const { credentials, hosts, vars } = machineConfig();
-  const host = read() as ReturnType<typeof read> & { functions?: unknown };
+  const host = read();
   const seed = { lessons: host.lessons, ...(host.functions ? { functions: host.functions } : {}) };
   const tgz = tarball();
 
@@ -70,9 +78,13 @@ export async function runInVm(args: string[], opts: { log?: (s: string) => void;
 mkdir -p /app/.data && tar -xzf /tmp/app.tgz -C /app && cp /tmp/db.json /app/.data/db.json && cd /app
 apk add --no-cache ffmpeg >/dev/null; t ffmpeg
 npm ci --no-audit --no-fund --loglevel=error; t "npm ci"
+${CONTAINMENT}
 npx tsx scripts/pantry.ts ${q}`;
     // A job, not exec: the run takes minutes and a job survives a dropped connection.
-    const job = await m.startJob(["sh", "-c", `(${script}) 2>&1`], { env: vars, timeout: opts.timeoutSec ?? 1800 });
+    const job = await m.startJob(["sh", "-c", `(${script}) 2>&1`], {
+      env: { ...vars, VM_NAME: m.name, VM_HOSTS: hosts.join(", ") },
+      timeout: opts.timeoutSec ?? 1800,
+    });
     let offset = 0;
     let stdout = "";
     for (;;) {
@@ -97,7 +109,7 @@ npx tsx scripts/pantry.ts ${q}`;
         db.runs.push(...runs);
         const seen = new Set(db.lessons.map((l) => `${l.choreId}\n${l.text}`));
         db.lessons.push(...(vm.lessons ?? []).filter((l) => !seen.has(`${l.choreId}\n${l.text}`)));
-        if (vm.functions) (db as typeof db & { functions?: unknown }).functions = vm.functions;
+        if (vm.functions) db.functions = vm.functions as typeof db.functions;
       });
     } catch (e) {
       log(`[vm] no state to merge: ${(e as Error).message}\n`);
