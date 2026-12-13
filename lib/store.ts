@@ -53,6 +53,8 @@ type DB = {
   messages: Message[];
   /** Where to send Photon updates. Captured from the first inbound message. */
   photonSpace?: { spaceId: string; senderId?: string };
+  /** Photon event stream: last handled delivery seq (scripts/photon-stream.ts). */
+  photonCursor?: number;
   /** Photon webhook delivery IDs already handled (retries reuse them). */
   photonDeliveries?: string[];
   /** Notte Functions saved from successful runs, per chore. */

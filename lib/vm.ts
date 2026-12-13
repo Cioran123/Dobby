@@ -1,7 +1,7 @@
 // Run the pantry job inside a smol cloud microVM (replaces smol/run.sh where there is no KVM).
 // API keys never enter the VM: the guest sees placeholders, smol swaps in the real value only on
 // HTTPS requests to the matching host. Egress is allowlisted to the APIs the job needs.
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -93,6 +93,8 @@ npx tsx scripts/pantry.ts ${q}`;
       offset = out.nextOffset;
       stdout += out.text;
       log(out.text);
+      // OPEN_LIVE=1 (demo laptop): open each attempt's live Notte browser here as soon as the VM reports it.
+      if (process.env.OPEN_LIVE) for (const [, url] of out.text.matchAll(/\[live\] attempt \d+ browser: (\S+)/g)) spawn("xdg-open", [url], { stdio: "ignore", detached: true }).unref();
       if (out.eof) break;
       if (!out.text) await new Promise((r) => setTimeout(r, 2000));
     }

@@ -10,8 +10,9 @@ const normHandle = (v: string) => {
 export const config = {
   notte: {
     apiKey: process.env.NOTTE_API_KEY ?? "",
-    // Mobile viewport so the live view fits a phone. Keep the iframe aspect ratio in sync (see lib/notte.ts).
-    viewport: { width: num(process.env.NOTTE_VIEWPORT_WIDTH, 430), height: num(process.env.NOTTE_VIEWPORT_HEIGHT, 655) },
+    // Desktop viewport: real stores (Walmart) render a broken half-mobile layout at phone width, and the demo
+    // watches on a laptop. Set 430x655 to fit the live view on a phone. The iframe aspect ratio follows (lib/notte.ts).
+    viewport: { width: num(process.env.NOTTE_VIEWPORT_WIDTH, 1280), height: num(process.env.NOTTE_VIEWPORT_HEIGHT, 800) },
     // Optional sticky exit location, saved on the profile (PUT /profiles/{id}/session-config).
     proxyCountry: process.env.NOTTE_PROXY_COUNTRY || undefined,
     proxyCity: process.env.NOTTE_PROXY_CITY || undefined,
