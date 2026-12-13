@@ -21,6 +21,7 @@ export type RunOptions = { userId?: string; maxSteps?: number; onStart?: (run: R
 export async function runChore(choreId: string, opts: RunOptions = {}): Promise<Run> {
   initTracing();
   const chore = getChore(choreId);
+  if (chore.needsInput && !opts.input?.trim()) throw new Error(`Chore "${choreId}" needs input (e.g. a shopping list).`);
   const userId = opts.userId ?? "me";
   const profileId = await ensureProfile(userId);
   const run: Run = { id: id("run"), userId, choreId, status: "running", steps: [], startedAt: now() };
@@ -48,7 +49,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
         stopWhen: [stepCountIs(opts.maxSteps ?? 30), hasToolCall("finish")],
       });
       // Don't trust the agent's word: ask Notte whether the final page confirms it.
-      const { probability } = await notte().sessions.check(sessionId, { question: chore.successCheck });
+      const { probability } = await notte().sessions.check(sessionId, { question: opts.input ? `${chore.successCheck}\n${opts.input}` : chore.successCheck });
       const verified = probability >= 0.5;
       // The page check is the source of truth. A model that pays but forgets to call finish still succeeded;
       // a model that claims success on a page that doesn't confirm it did not.
