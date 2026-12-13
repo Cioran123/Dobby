@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { neverClickTargets } from "@/lib/agent/functions";
+import { fixScript, neverClickTargets } from "@/lib/agent/functions";
 
 const sent: string[] = [];
 vi.mock("@/lib/adapters/notify", () => ({ notify: async (t: string) => void sent.push(t) }));
@@ -17,6 +17,11 @@ describe("never-click scan of a saved script", () => {
     expect(neverClickTargets(`session.execute(type='click', selector='button[aria-label="Place order"]')`)).toContain("Place order");
     expect(neverClickTargets(`_ = session.execute(type='click', selector="button[aria-label=\\"Pay\\"]")`)).toContain("Pay");
   });
+});
+
+it("fixScript turns exported scrape(code=…) back into evaluate_js", () => {
+  expect(fixScript(`        return session.scrape(code='document.write("x")')`)).toBe(`        return session.evaluate_js(code='document.write("x")')`);
+  expect(fixScript(`client.Session(proxies=True, profile={"id": "notte-profile-1"}) as session:`)).toBe(`client.Session(proxies=True, viewport_width=1280, viewport_height=800) as session:`);
 });
 
 describe("runUntilSuccess", () => {

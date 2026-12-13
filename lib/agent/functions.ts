@@ -20,10 +20,22 @@ export function neverClickTargets(script: string): string[] {
     .filter(isNeverClick);
 }
 
+/**
+ * Make an exported script replayable:
+ * - Notte's export writes an evaluate_js step that returns a value as `session.scrape(code=…)`, which fails on replay.
+ * - Replays start from a fresh desktop browser, not the user's profile: a cart left in the profile turns each
+ *   "Add" button into a quantity stepper and the recorded click times out.
+ * ponytail: guest replays only. A signed-in store needs the profile back plus a "clear the cart" step first.
+ */
+export const fixScript = (script: string) =>
+  script
+    .replace(/session\.scrape\(code=/g, "session.evaluate_js(code=")
+    .replace(/profile=\{[^}]*\}/g, "viewport_width=1280, viewport_height=800");
+
 export async function saveFunction(run: Run): Promise<{ id: string; version: string }> {
   return observe({ name: "function.save", type: "tool" }, async () => {
     if (run.status !== "succeeded" || !run.sessionId) throw new Error("Only a succeeded run with a session can be saved.");
-    const { python_script } = await notte().sessions.getSessionScript(run.sessionId, { as_workflow: true });
+    const python_script = fixScript((await notte().sessions.getSessionScript(run.sessionId, { as_workflow: true })).python_script);
     const bad = neverClickTargets(python_script);
     if (bad.length) throw new Error(`Refusing to save: the script clicks ${bad.map((b) => `"${b}"`).join(", ")}.`);
 
