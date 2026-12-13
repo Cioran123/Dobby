@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { config } from "./config";
+import type { Cart } from "./agent/cart";
 
 export type User = { id: string; name: string; profileId?: string };
 export type Site = { id: string; userId: string; name: string; loginUrl: string; connectedAt?: string };
@@ -18,6 +19,8 @@ export type Run = {
   traceId?: string;
   steps: Step[];
   summary?: string;
+  /** Cart as scraped from the site after the run, for cart-building chores. */
+  cart?: Cart;
   error?: string;
   startedAt: string;
   endedAt?: string;
