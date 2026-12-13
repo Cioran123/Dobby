@@ -41,6 +41,8 @@ npm run eval -- pay-electric-bill 3    # 3 runs in a row: success, steps, time, 
 
 ### Pantry demo (v1)
 
+Connect Walmart once with a team test account that has no saved card (`npm run connect -- restock-pantry`). Without it the agent builds a guest cart, which is lost when its browser session closes.
+
 ```bash
 npm run pantry                         # host; needs ffmpeg. Optional: npm run pantry -- path/to/video.mp4
 ./smol/run.sh pantry                   # same inside a smol microVM (ffmpeg installed in the guest)
