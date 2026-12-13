@@ -22,7 +22,7 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 
 | Technology | Purpose |
 |---|---|
-| Ring Indoor Cam + Developer Kit | Physical environment monitoring and visual input |
+| Recorded office video | Visual input: frames sampled from pre-recorded footage (Ring Developer Kit could not connect) |
 | OpenAI | Visual understanding, reasoning and task orchestration |
 | smol machines | Isolated microVMs for agent execution |
 | Notte | Browser automation, purchasing and service booking |
@@ -32,7 +32,7 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 
 ## Agent Workflow
 
-1. Observe the office through Ring camera snapshots.
+1. Observe the office through frames sampled from recorded video footage.
 2. Identify an actionable issue.
 3. Delegate the task to a specialized agent.
 4. Research solutions within an isolated microVM.
@@ -43,7 +43,7 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 
 ## Hackathon MVP
 
-- Ring camera integration.
+- Video footage ingestion (frames from recorded office video).
 - Three specialized agent workflows.
 - Persistent office policies, preferences and spending limits.
 - Messaging-based notification and approval interface.
@@ -54,7 +54,8 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 
 ### P0 — Core Infrastructure
 
-- [ ] Verify Ring Developer Kit access and image retrieval.
+- [x] ~~Verify Ring Developer Kit access~~: could not connect, so we use recorded footage.
+- [ ] Record office footage and extract frames from it.
 - [ ] Smoke-test smol machines, Notte, and Traceroot together.
 - [ ] Verify Photon messaging and approval capabilities.
 - [ ] Determine Primitive's integration role.
@@ -62,7 +63,7 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 
 ### P1 — End-to-End Inventory Agent
 
-- [ ] Retrieve camera snapshots.
+- [ ] Sample frames from the recorded footage.
 - [ ] Detect inventory shortages using multimodal reasoning.
 - [ ] Trigger an agent inside a smol microVM.
 - [ ] Research replacement products through Notte.
@@ -80,17 +81,17 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 
 ### P3 — Demo and Polish
 
-- [ ] Build a lightweight dashboard showing camera observations, agent activity, and task history.
+- [ ] Build a lightweight dashboard showing footage observations, agent activity, and task history.
 - [ ] Display pending approvals and completed actions.
 - [ ] Prepare a reliable, repeatable live demonstration.
 - [ ] Prepare recorded fallback footage.
 
-**Priority rule:** Complete one reliable camera-to-action workflow before expanding to additional agents. Avoid spending time on optional integrations or UI polish until the core pipeline works.
+**Priority rule:** Complete one reliable footage-to-action workflow before expanding to additional agents. Avoid spending time on optional integrations or UI polish until the core pipeline works.
 
 ## Hackathon Demo
 
 1. Show the office's configured policies and spending limits.
-2. Physically remove supplies from the camera's field of view.
+2. Play recorded footage in which supplies are removed from the shelf.
 3. OfficeKeep detects the shortage and delegates the task.
 4. The inventory agent researches replacement products through Notte inside a smol microVM.
 5. The office manager receives an approval request through Photon.
@@ -104,7 +105,7 @@ Startups, coworking spaces, and small businesses without dedicated office manage
 - Monitor physical conditions rather than individual employees.
 - Prevent duplicate purchases and bookings.
 - Keep credentials out of repositories and recordings.
-- Use uploaded snapshots as a fallback if live Ring integration is unavailable.
+- Visual input is recorded footage. A live camera feed is out of scope.
 - Primitive and Photon integration capabilities remain subject to verification.
 
 ## Success Metrics
