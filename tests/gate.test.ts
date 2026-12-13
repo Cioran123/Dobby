@@ -10,8 +10,20 @@ beforeEach(() => {
   process.env.PRIMITIVE_MOCK = "1";
 });
 
-// Pre-filled elements so labelFor never calls Notte; an approved approval put straight into the store.
-async function setup(label: string) {
+// The page is faked: `page(code)` answers each evaluate_js (undefined = the call fails).
+// Elements are pre-filled so Notte ids never need an observe; an approved approval goes straight into the store.
+async function setup(label: string, page: (code: string) => unknown = () => undefined) {
+  vi.doMock("@/lib/notte", () => ({
+    notte: () => ({
+      sessions: {
+        execute: async (_s: string, { code }: { code: string }) => {
+          const v = page(code);
+          if (v === undefined) throw new Error("no page");
+          return { success: true, data: { markdown: JSON.stringify(v) } };
+        },
+      },
+    }),
+  }));
   const { gate } = await import("@/lib/agent/tools");
   const { update, read } = await import("@/lib/store");
   update((db) => void db.approvals.push({ id: "apr_1", runId: "r1", action: "x", payee: "X", amountUsd: 1, reason: "", status: "approved", createdAt: new Date().toISOString() }));
@@ -34,16 +46,28 @@ describe("trust gate", () => {
     expect(await gate(ctx, "B1", "CLICK")).toMatchObject({ blocked: true });
   });
 
-  it("refuses Enter when it can't check the page's buttons, without using the approval", async () => {
+  it("reads a CSS selector's label from the live page, not the cache", async () => {
+    const { gate, ctx, used } = await setup("x", () => "Place order");
+    ctx.elements.set("#go", { id: "#go", type: "button", label: "Continue" });
+    expect(await gate(ctx, "#go", "CLICK")).toMatchObject({ blocked: true });
+    expect(used()).toBeFalsy();
+  });
+
+  it("refuses Enter while the page has a place-order button, hidden or not", async () => {
+    const { gate, ctx, used } = await setup("Search", () => ["Search", "Place order"]);
+    expect(await gate(ctx, "B1", "PRESS_ENTER")).toMatchObject({ blocked: true });
+    expect(used()).toBeFalsy();
+  });
+
+  it("refuses Enter when it can't read the page's buttons", async () => {
     const { gate, ctx, used } = await setup("Search");
     expect(await gate(ctx, "B1", "PRESS_ENTER")).toMatchObject({ blocked: true });
     expect(used()).toBeFalsy();
   });
 
-  it("checks a CSS selector against the live page, not a cached label", async () => {
-    const { gate, ctx, used } = await setup("Continue");
-    ctx.elements.set("#go", { id: "#go", type: "button", label: "Continue" });
-    expect(await gate(ctx, "#go", "CLICK")).toMatchObject({ blocked: true }); // page unreadable here → unknown → refused
-    expect(used()).toBeFalsy();
+  it("allows Enter with an approval when no button on the page commits", async () => {
+    const { gate, ctx, used } = await setup("Search", () => ["Search", "Add to cart"]);
+    expect(await gate(ctx, "B1", "PRESS_ENTER")).toBeUndefined();
+    expect(used()).toBe(true);
   });
 });

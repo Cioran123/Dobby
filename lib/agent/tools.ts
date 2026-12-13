@@ -107,13 +107,15 @@ async function labelFor(ctx: ToolCtx, ref: string): Promise<string | undefined> 
     return ctx.elements.get(ref)?.label;
   }
   // CSS selector: read the live page, so a selector reused across pages can't borrow the old page's label.
-  const raw = await pageJs(ctx, `(() => { const e = document.querySelector(${JSON.stringify(ref)}); return e ? (e.value || e.innerText || e.getAttribute('aria-label') || '').trim() : null; })()`);
+  const raw = await pageJs(ctx, `(() => { const e = document.querySelector(${JSON.stringify(ref)}); return e ? ${CAPTION} : null; })()`);
   return raw?.replace(/^"|"$/g, "");
 }
 
-/** Visible button labels on the page, or undefined if we couldn't read them. */
-const BUTTON_LABELS = `(() => [...document.querySelectorAll('button,input[type=submit],input[type=button],[role=button]')]
-  .filter((e) => e.getClientRects().length).map((e) => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim()))()`;
+// Everything a button could be called (text, aria-label, value), so "Place order" is caught whichever one carries it.
+const CAPTION = `[e.innerText, e.getAttribute('aria-label'), e.value].filter(Boolean).join(' ').trim()`;
+
+/** Labels of every button on the page, hidden ones too (Enter can press a hidden default submit button). */
+const BUTTON_LABELS = `[...document.querySelectorAll('button,input[type=submit],input[type=button],input[type=image],[role=button]')].map((e) => ${CAPTION})`;
 
 /** Block commit clicks without an approval. Fails closed: unknown targets are refused, without using up the approval. */
 export async function gate(ctx: ToolCtx, ref: string, operation: string) {
