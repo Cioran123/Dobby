@@ -33,4 +33,17 @@ describe("trust gate", () => {
     expect(used()).toBe(true);
     expect(await gate(ctx, "B1", "CLICK")).toMatchObject({ blocked: true });
   });
+
+  it("refuses Enter when it can't check the page's buttons, without using the approval", async () => {
+    const { gate, ctx, used } = await setup("Search");
+    expect(await gate(ctx, "B1", "PRESS_ENTER")).toMatchObject({ blocked: true });
+    expect(used()).toBeFalsy();
+  });
+
+  it("checks a CSS selector against the live page, not a cached label", async () => {
+    const { gate, ctx, used } = await setup("Continue");
+    ctx.elements.set("#go", { id: "#go", type: "button", label: "Continue" });
+    expect(await gate(ctx, "#go", "CLICK")).toMatchObject({ blocked: true }); // page unreadable here → unknown → refused
+    expect(used()).toBeFalsy();
+  });
 });

@@ -88,30 +88,54 @@ async function refreshElements(ctx: ToolCtx) {
 /** Notte element id (e.g. "B1") or CSS selector -> execute() target. */
 const target = (ref: string) => (/^[A-Z]{1,2}\d+$/.test(ref) ? { id: ref } : { selector: ref });
 
+/** Run JS in the page and return its result as a string. undefined = it failed or returned null. */
+async function pageJs(ctx: ToolCtx, code: string): Promise<string | undefined> {
+  try {
+    const r = await notte().sessions.execute(ctx.sessionId, { type: "evaluate_js", code });
+    const raw = (r?.data as { markdown?: string } | undefined)?.markdown;
+    return raw && raw !== "null" ? raw : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Label of the element a click would hit. undefined = we could not tell (treated as sensitive). */
 async function labelFor(ctx: ToolCtx, ref: string): Promise<string | undefined> {
-  if (!ctx.elements.has(ref)) await refreshElements(ctx);
-  const known = ctx.elements.get(ref);
-  if (known) return known.label;
-  if (/^[A-Z]{1,2}\d+$/.test(ref)) return undefined;
-  const r = await notte().sessions.execute(ctx.sessionId, {
-    type: "evaluate_js",
-    code: `(() => { const e = document.querySelector(${JSON.stringify(ref)}); return e ? (e.value || e.innerText || e.getAttribute('aria-label') || '').trim() : null; })()`,
-  }).catch(() => undefined);
-  const raw = (r?.data as { markdown?: string } | undefined)?.markdown;
-  return raw && raw !== "null" ? raw.replace(/^"|"$/g, "") : undefined;
+  if (/^[A-Z]{1,2}\d+$/.test(ref)) {
+    // Notte ids map to Notte's latest observe, which is also what this cache holds.
+    if (!ctx.elements.has(ref)) await refreshElements(ctx);
+    return ctx.elements.get(ref)?.label;
+  }
+  // CSS selector: read the live page, so a selector reused across pages can't borrow the old page's label.
+  const raw = await pageJs(ctx, `(() => { const e = document.querySelector(${JSON.stringify(ref)}); return e ? (e.value || e.innerText || e.getAttribute('aria-label') || '').trim() : null; })()`);
+  return raw?.replace(/^"|"$/g, "");
 }
+
+/** Visible button labels on the page, or undefined if we couldn't read them. */
+const BUTTON_LABELS = `(() => [...document.querySelectorAll('button,input[type=submit],input[type=button],[role=button]')]
+  .filter((e) => e.getClientRects().length).map((e) => (e.innerText || e.value || e.getAttribute('aria-label') || '').trim()))()`;
 
 /** Block commit clicks without an approval. Fails closed: unknown targets are refused, without using up the approval. */
 export async function gate(ctx: ToolCtx, ref: string, operation: string) {
   const label = await labelFor(ctx, ref);
   if (label === undefined)
     return { blocked: true, message: `No element matches "${ref}". Use an id or selector exactly as listed by observe.` };
-  if (isNeverClick(label))
-    return {
-      blocked: true,
-      message: `"${label}" places an order or pays. OfficeKeep never does that. Stop here and finish with the cart contents and total so the human can place the order.`,
-    };
+  const never = (what: string) => ({
+    blocked: true,
+    message: `${what} places an order or pays. OfficeKeep never does that. Stop here and finish with the cart contents and total so the human can place the order.`,
+  });
+  if (isNeverClick(label)) return never(`"${label}"`);
+  if (operation === "PRESS_ENTER") {
+    // Enter can submit the form's default button. Refuse it while any place-order/pay button is on the page, or if we can't tell.
+    let buttons: string[] | undefined;
+    try {
+      const raw = await pageJs(ctx, BUTTON_LABELS);
+      buttons = raw ? JSON.parse(raw) : undefined;
+    } catch {}
+    if (!buttons) return { blocked: true, message: "Could not check what Enter would submit. Click the button you mean instead." };
+    const commit = buttons.find(isNeverClick);
+    if (commit !== undefined) return never(`Enter here could press "${commit}", which`);
+  }
   if (operation !== "PRESS_ENTER" && !isSensitiveLabel(label)) return undefined;
   if (consumeApproval(ctx.runId)) return undefined;
   return {
