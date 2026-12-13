@@ -19,6 +19,8 @@ export type ToolCtx = {
   sessionId: string;
   elements: Map<string, Element>;
   finished?: { success: boolean; summary: string };
+  /** Tail of this run's tool calls. One Notte session can't run two page operations at once (409), so calls go one at a time. */
+  queue?: Promise<unknown>;
 };
 
 const truncate = (s: string, n: number) => (s.length > n ? `${s.slice(0, n)}\n...[truncated]` : s);
@@ -30,9 +32,14 @@ function log(ctx: ToolCtx, name: string, input: unknown, output: unknown, blocke
   });
 }
 
-/** Wrap a tool body: traced span + step log. */
-function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise<O>) {
-  return async (input: I) => {
+/** Wrap a tool body: traced span + step log, run after the previous tool call on this ctx has finished. */
+export function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise<O>) {
+  return (input: I): Promise<O> => {
+    const run = (ctx.queue ?? Promise.resolve()).then(() => call(input));
+    ctx.queue = run.catch(() => {}); // a failed call must not block the ones after it
+    return run;
+  };
+  async function call(input: I) {
     const out = await traced({ name: `tool.${name}`, type: "tool" }, async (i: I) => {
       try {
         return await fn(i);
@@ -43,11 +50,12 @@ function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise<O>) {
     const blocked = typeof out === "object" && out !== null && "blocked" in out;
     log(ctx, name, input, out, blocked);
     return out;
-  };
+  }
 }
 
 // Form controls straight from the DOM. Notte's observe can miss bare <input>s with no label/id
 // (e.g. ParaBank's Bill Pay form), so we list them ourselves and let the agent target them by CSS selector.
+// Short selectors first (id, name, unique aria-label): models mistype long nth-of-type paths.
 export const LIST_FIELDS = `(() => {
   const path = (e) => { const p = []; for (; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) {
     let i = 1, s = e; while ((s = s.previousElementSibling)) if (s.tagName === e.tagName) i++;
@@ -57,7 +65,9 @@ export const LIST_FIELDS = `(() => {
     .filter((e) => e.getClientRects().length).slice(0, 60).map((e) => {
       const tag = e.tagName.toLowerCase(), type = (e.getAttribute('type') || '').toLowerCase();
       const isBtn = tag === 'button' || type === 'button' || type === 'submit' || e.getAttribute('role') === 'button';
-      const selector = e.id ? '#' + CSS.escape(e.id) : e.name ? tag + '[name=' + q(e.name) + ']' : isBtn && e.value ? tag + '[value=' + q(e.value) + ']' : path(e);
+      const aria = e.getAttribute('aria-label'), byAria = aria && tag + '[aria-label=' + q(aria) + ']';
+      const selector = e.id ? '#' + CSS.escape(e.id) : e.name ? tag + '[name=' + q(e.name) + ']' : isBtn && e.value ? tag + '[value=' + q(e.value) + ']'
+        : byAria && document.querySelectorAll(byAria).length === 1 ? byAria : path(e);
       const label = (e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder
         || (isBtn ? e.value || e.innerText : '') || (e.closest('tr,li,p,div') || e).innerText.split('\\n')[0] || e.name || '').trim();
       const value = tag === 'select' ? 'options: ' + [...e.options].map((o) => o.text).slice(0, 8).join(' | ') : type === 'password' ? '' : String(e.value || '');
