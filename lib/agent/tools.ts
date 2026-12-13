@@ -55,6 +55,7 @@ export function step<I, O>(ctx: ToolCtx, name: string, fn: (input: I) => Promise
 
 // Form controls straight from the DOM. Notte's observe can miss bare <input>s with no label/id
 // (e.g. ParaBank's Bill Pay form), so we list them ourselves and let the agent target them by CSS selector.
+// Short selectors first (id, name, unique aria-label): models mistype long nth-of-type paths.
 export const LIST_FIELDS = `(() => {
   const path = (e) => { const p = []; for (; e && e.nodeType === 1 && e !== document.body; e = e.parentElement) {
     let i = 1, s = e; while ((s = s.previousElementSibling)) if (s.tagName === e.tagName) i++;
@@ -64,7 +65,9 @@ export const LIST_FIELDS = `(() => {
     .filter((e) => e.getClientRects().length).slice(0, 60).map((e) => {
       const tag = e.tagName.toLowerCase(), type = (e.getAttribute('type') || '').toLowerCase();
       const isBtn = tag === 'button' || type === 'button' || type === 'submit' || e.getAttribute('role') === 'button';
-      const selector = e.id ? '#' + CSS.escape(e.id) : e.name ? tag + '[name=' + q(e.name) + ']' : isBtn && e.value ? tag + '[value=' + q(e.value) + ']' : path(e);
+      const aria = e.getAttribute('aria-label'), byAria = aria && tag + '[aria-label=' + q(aria) + ']';
+      const selector = e.id ? '#' + CSS.escape(e.id) : e.name ? tag + '[name=' + q(e.name) + ']' : isBtn && e.value ? tag + '[value=' + q(e.value) + ']'
+        : byAria && document.querySelectorAll(byAria).length === 1 ? byAria : path(e);
       const label = (e.getAttribute('aria-label') || (e.labels && e.labels[0] && e.labels[0].innerText) || e.placeholder
         || (isBtn ? e.value || e.innerText : '') || (e.closest('tr,li,p,div') || e).innerText.split('\\n')[0] || e.name || '').trim();
       const value = tag === 'select' ? 'options: ' + [...e.options].map((o) => o.text).slice(0, 8).join(' | ') : type === 'password' ? '' : String(e.value || '');
