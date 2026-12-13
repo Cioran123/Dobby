@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cartOk, cartReport } from "@/lib/agent/cart";
+import { cartOk, cartReport, setQuantityJs } from "@/lib/agent/cart";
 
 const cart = { items: [{ name: "Lay's Classic", quantity: 3, price: 12.57 }, { name: "Oreo", quantity: 2, price: 9.96 }], subtotal: 22.53 };
 
@@ -26,3 +26,6 @@ describe("cart with shipping", () => {
   it("budgets against the total", () => expect(cartOk(shipped, 80)).toBe(false));
   it("reports both", () => expect(cartReport(shipped, 80, "u").split("\n")[0]).toBe("Cart ready: 2 items (5 units), $22.53 ($84.78 with shipping/fees), OVER your $80.00 limit."));
 });
+
+it("quantity setter is valid JavaScript, with quotes in the name", () =>
+  expect(() => new Function(`return ${setQuantityJs(`Lay's "Classic"`, 3)}`)).not.toThrow());

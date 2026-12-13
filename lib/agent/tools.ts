@@ -6,6 +6,7 @@
 // Place-order / pay buttons (see isNeverClick) are blocked always, even with an approval.
 import { tool } from "ai";
 import { z } from "zod";
+import { setQuantityJs } from "./cart";
 import { notte } from "../notte";
 import { observe as traced } from "../tracing";
 import { update, now } from "../store";
@@ -211,6 +212,17 @@ export function buildTools(ctx: ToolCtx) {
         if (blocked) return blocked;
         const r = await n().execute(ctx.sessionId, { type: "click", ...target(ref) });
         return { success: r.success, message: r.message };
+      }),
+    }),
+
+    set_cart_quantity: tool({
+      description:
+        "On the open cart page, set one item's quantity with its +/- stepper buttons and confirm it. product = words from the item's name as the cart shows it. Returns the quantity the page now shows.",
+      inputSchema: z.object({ product: z.string(), quantity: z.number().int().min(1).max(12) }),
+      execute: step(ctx, "set_cart_quantity", async ({ product, quantity }: { product: string; quantity: number }) => {
+        const r = await n().execute(ctx.sessionId, { type: "evaluate_js", code: setQuantityJs(product, quantity) });
+        const raw = (r.data as { markdown?: string } | undefined)?.markdown;
+        return raw ? JSON.parse(raw) : { error: r.message };
       }),
     }),
 

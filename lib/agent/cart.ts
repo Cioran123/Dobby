@@ -41,3 +41,29 @@ export async function scrapeCart(sessionId: string, cartUrl: string): Promise<Ca
   const res = await sessions.scrape(sessionId, { instructions, response_format: schema });
   return processScrapeResponse(res, { instructions, response_format: cartSchema }) as Cart;
 }
+
+/**
+ * Browser JS that sets one cart line's quantity with its stepper buttons (Walmart's aria-labels:
+ * "Increase quantity <name>, Current Quantity <n>"). Returns JSON: { item, quantity } as the page shows it, or { error }.
+ */
+export const setQuantityJs = (name: string, want: number) => `(async () => {
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  document.querySelectorAll('[aria-expanded="false"][id^="ItemDetails"]').forEach((b) => b.click());
+  await sleep(1000);
+  const words = ${JSON.stringify(name.toLowerCase())}.split(/\\s+/).filter(Boolean);
+  const find = (dir) => [...document.querySelectorAll('button[aria-label^="' + dir + ' quantity "]')]
+    .find((b) => words.every((w) => b.getAttribute('aria-label').toLowerCase().includes(w)));
+  const qty = (b) => Number((b.getAttribute('aria-label').match(/Current Quantity (\\d+)/) || [])[1]);
+  for (let i = 0; i < 15; i++) {
+    const inc = find('Increase');
+    if (!inc) return JSON.stringify({ error: 'No cart line matches "' + words.join(' ') + '". Use words from one of these cart lines.', lines: [...document.querySelectorAll('button[aria-label^="Increase quantity "]')].map((b) => b.getAttribute('aria-label')) });
+    const label = inc.getAttribute('aria-label'), cur = qty(inc), item = label.replace(/^Increase quantity /, '').replace(/, Current Quantity \\d+$/, '');
+    if (cur === ${want}) return JSON.stringify({ item, quantity: cur });
+    const b = cur < ${want} ? inc : find('Decrease');
+    if (!b || b.disabled || b.getAttribute('aria-disabled') === 'true') return JSON.stringify({ item, quantity: cur, note: 'The stepper will not go further (item limit or stock).' });
+    b.click();
+    for (let t = 0; t < 40 && find('Increase') && find('Increase').getAttribute('aria-label') === label; t++) await sleep(250);
+  }
+  const inc = find('Increase');
+  return JSON.stringify({ quantity: inc ? qty(inc) : null, note: 'Gave up after 15 clicks.' });
+})()`;
