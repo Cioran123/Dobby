@@ -23,6 +23,8 @@ export type Chore = {
   needsInput?: boolean;
   /** Cart-building chores: after the run, this page is scraped and the cart it shows becomes the success check and the summary. */
   cartUrl?: string;
+  /** Never spends money: no approval requests, sensitive buttons stay unclicked. */
+  noApprovals?: boolean;
   /** LLM step budget. Default 30. */
   maxSteps?: number;
 };
@@ -49,6 +51,7 @@ export const chores: Chore[] = [
     loginUrl: "https://www.walmart.com/account/login",
     startUrl: "https://www.walmart.com/",
     needsInput: true,
+    noApprovals: true,
     maxSteps: 60,
     cartUrl: "https://www.walmart.com/cart",
     task: [
