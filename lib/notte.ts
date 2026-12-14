@@ -33,9 +33,7 @@ export async function ensureProfile(userId = "me"): Promise<string> {
     }
   }
   const profile = await notte().profiles.create({ name: `hackathon-${userId}` });
-  const proxies = config.notte.proxyCountry
-    ? [{ type: "notte" as const, country: config.notte.proxyCountry as never, ...(config.notte.proxyCity ? { city: config.notte.proxyCity } : {}) }]
-    : undefined;
+  const proxies = proxyList();
   await notte().profiles.sessionConfigSet(profile.profile_id, {
     viewport_width: config.notte.viewport.width,
     viewport_height: config.notte.viewport.height,
@@ -47,6 +45,11 @@ export async function ensureProfile(userId = "me"): Promise<string> {
   });
   return profile.profile_id;
 }
+
+const proxyList = () =>
+  config.notte.proxyCountry
+    ? [{ type: "notte" as const, country: config.notte.proxyCountry as never, ...(config.notte.proxyCity ? { city: config.notte.proxyCity } : {}) }]
+    : undefined;
 
 const base = () => ({
   viewport_width: config.notte.viewport.width,
@@ -71,11 +74,12 @@ export async function startLoginSession(profileId: string, url: string) {
   return { sessionId: s.session_id, viewerUrl: embedUrl(s.viewer_url ?? "") };
 }
 
-/** Agent run: same profile, read-only (persist=false), short timeouts. */
-export async function startAgentSession(profileId: string) {
+/** Agent run: same profile, read-only (persist=false), short timeouts. No profile: a fresh guest browser. */
+export async function startAgentSession(profileId?: string) {
+  const proxies = proxyList();
   const s = await notte().sessions.start({
     ...base(),
-    profile: { id: profileId, persist: false },
+    ...(profileId ? { profile: { id: profileId, persist: false } } : proxies ? { proxies } : {}),
     idle_timeout_minutes: 5,
     max_duration_minutes: 20,
     tags: { purpose: "agent" },

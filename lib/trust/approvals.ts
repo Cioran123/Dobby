@@ -34,7 +34,8 @@ export function consumeApproval(runId: string): Approval | undefined {
   });
 }
 
-export async function requestApproval(input: ApprovalInput, opts: { waitMs?: number; pollMs?: number } = {}): Promise<Approval> {
+/** opts.text replaces the default "Approve …? Reply yes <id>" message (a plain "yes" works while it is the only pending one). */
+export async function requestApproval(input: ApprovalInput, opts: { waitMs?: number; pollMs?: number; text?: string } = {}): Promise<Approval> {
   const limit = checkSpend(input, spentTodayUsd(), config.trust);
   const approval: Approval = { id: id("apr"), ...input, status: "pending", createdAt: now() };
   if (!limit.ok) {
@@ -47,6 +48,7 @@ export async function requestApproval(input: ApprovalInput, opts: { waitMs?: num
 
   const short = approval.id.slice(-6);
   await notify(
+    opts.text ??
     `Approve ${input.action}: $${input.amountUsd.toFixed(2)} to ${input.payee}?\n${input.reason}\n` +
       `Reply "yes ${short}" or "no ${short}", or open ${config.appUrl}`,
   );

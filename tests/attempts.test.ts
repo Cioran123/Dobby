@@ -29,11 +29,6 @@ describe("runUntilSuccess", () => {
     const { runUntilSuccess } = await import("@/lib/agent/attempts");
     const res = await runUntilSuccess("restock-pantry", { input: "- 1 × Oreo", maxAttempts: 3 });
     expect(res).toMatchObject({ attempts: 2, fn: { id: "fn_1", version: "v2" } });
-    expect(sent).toEqual([
-      "On it: Restock the pantry (Walmart). I'll keep trying until it works (max 3 attempts).",
-      "Attempt 1 failed: Cart check failed: 0 items. Learned from the trace: Close the location popup first. Retrying.",
-      "Cart ready: 3 items, $41.20.",
-      "Saved this workflow as a Notte Function (fn_1, version v2). Next time it runs as a fast, deterministic script with no agent spend.",
-    ]);
+    expect(sent).toEqual(["On it: Restock the pantry (Walmart).", "Cart ready: 3 items, $41.20.", "💾 Saved as a Notte Function for next time."]);
   });
 });

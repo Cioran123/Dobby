@@ -10,6 +10,7 @@ import { buildTools, type ToolCtx } from "./tools";
 import { bookingReceipt, orderReceipt, receiptText, showSimulatedCheckout } from "./checkout";
 import { learnFromRun, lessonsFor } from "./learn";
 import { notify } from "../adapters/notify";
+import { consumeApproval, requestApproval } from "../trust/approvals";
 import { config } from "../config";
 
 const SYSTEM = `You are a careful personal agent that does chores in a real browser on the user's behalf.
@@ -26,7 +27,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
   const chore = getChore(choreId);
   if (chore.needsInput && !opts.input?.trim()) throw new Error(`Chore "${choreId}" needs input (e.g. a shopping list).`);
   const userId = opts.userId ?? "me";
-  const profileId = await ensureProfile(userId);
+  const profileId = chore.freshSession ? undefined : await ensureProfile(userId);
   const run: Run = { id: id("run"), userId, choreId, status: "running", steps: [], startedAt: now() };
   update((db) => void db.runs.push(run));
   const patch = (p: Partial<Run>) =>
@@ -94,12 +95,27 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
       // Demo: a passing run "pays" on OfficeKeep's simulated checkout, in the same live browser. The real site is never paid.
       const passed = read().runs.find((r) => r.id === run.id)!;
       if (passed.status === "succeeded" && chore.checkout && (cart || chore.checkout === "booking")) {
-        try {
-          const receipt = await showSimulatedCheckout(sessionId, cart ? orderReceipt(cart, chore.startUrl) : await bookingReceipt(notes, chore.startUrl));
-          patch({ receipt, summary: `${passed.summary}\n${receiptText(receipt)}` });
-        } catch (e) {
-          patch({ summary: `${passed.summary}\n(The simulated checkout screen failed: ${e instanceof Error ? e.message : e}.)` });
+        // Money is the one step a human signs off: an order waits for "yes" by text before checkout "pays".
+        let declined: string | undefined;
+        if (cart) {
+          patch({ status: "waiting_approval" });
+          const order = orderReceipt(cart, chore.startUrl);
+          const a = await requestApproval(
+            { runId: run.id, action: "grocery order", payee: order.merchant, amountUsd: order.total, reason: chore.title },
+            { text: `🛒 Cart ready: ${cart.items.map((i) => i.name.split(",")[0]).join(", ")}. $${order.total.toFixed(2)} total. Ok to order?` },
+          );
+          patch({ status: "succeeded" });
+          if (a.status !== "approved") declined = a.decidedBy?.startsWith("policy") ? a.decidedBy : `Not ordered (approval ${a.status}).`;
         }
+        if (declined) patch({ summary: `${passed.summary}\n${declined}` });
+        else
+          try {
+            if (cart) consumeApproval(run.id); // counts toward MAX_DAILY_USD from now on
+            const receipt = await showSimulatedCheckout(sessionId, cart ? orderReceipt(cart, chore.startUrl) : await bookingReceipt(notes, chore.startUrl));
+            patch({ receipt, summary: `${passed.summary}\n${receiptText(receipt)}` });
+          } catch (e) {
+            patch({ summary: `${passed.summary}\n(The simulated checkout screen failed: ${e instanceof Error ? e.message : e}.)` });
+          }
       }
     } catch (e) {
       patch({ status: "failed", error: e instanceof Error ? e.message : String(e) });

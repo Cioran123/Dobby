@@ -2,14 +2,17 @@
 
 Setup on the demo laptop: `.env` filled in, then `OPEN_LIVE=1 npm run photon` and leave it running. Each job opens its live Notte browser on the laptop. Every payment and booking in the demo is simulated: the agent works on the real site, never pays there or contacts anyone, and OfficeKeep's own checkout page (marked "Simulated payment") takes over the same browser at the end.
 
-## 1. Pantry restock → order placed
+## 1. Pantry runs low → agent orders, you approve the money
 
-Text the agent **"restock the pantry"**.
+Text the agent once beforehand, so it knows which chat to text. Then run **`npm run demo:pantry`**. It starts the Photon listener too (unless `npm run photon` is already running) and stops it when the job ends.
 
-1. A smol VM starts. The agent reads `footage/pantry-restock.mp4` and texts the shopping list.
-2. On real walmart.com, it searches each item, adds it to the cart, sets quantities and keeps the total under `PANTRY_BUDGET_USD`.
-3. Once the cart page passes the check, the browser switches to OfficeKeep checkout: "Paying $X with office card •••• 4242…" then "✓ Order placed".
-4. Texts: the cart, "✅ Order placed: OK-…", then "Saved this workflow as a Notte Function".
+1. `footage/pantry-restock.mp4` plays full screen (the "camera") for 8 seconds, then closes. The agent reads the same file at the same time.
+2. When the clip ends it texts: "👀 Pantry looks empty, shopping for lays chips, cup noodles, coke…" (the demo caps the list at 3 items, one of each, so the run stays short).
+3. The live Notte browser pops up, a fresh guest browser with an empty cart. On real walmart.com the agent searches each item and adds it to the cart.
+4. Once the cart passes the check: "🛒 Cart ready: …. $X total. Ok to order?" Nothing is paid until you answer.
+5. Reply **"yes"** ("👍 Ordering."). The browser switches to OfficeKeep checkout ("Paying $X with office card •••• 4242…" then "✓ Order placed"), and the agent texts "✅ Order placed: $X, walmart.com. Ref OK-… (simulated payment)." and "💾 Saved as a Notte Function for next time." Failed attempts retry silently; only giving up is texted.
+
+Each approved order counts toward `MAX_DAILY_USD` (default $200), so set it high in the demo laptop's `.env`: otherwise the fourth rehearsal of the day is refused by the spending policy. The pantry job runs on the laptop, not in a VM, because your "yes" has to reach it. Texting "restock the pantry" starts the same job.
 
 ## 2. Dirty kitchen → cleaning booked, saved for next time
 
@@ -28,4 +31,4 @@ Reply **"yes"**. Three texts follow a few seconds apart: cleaning booked with th
 
 ## Without the VM
 
-`npm run pantry` and `npm run cleaning` run the same jobs on the laptop (faster to start). Add `PHOTON_MOCK=1 PRIMITIVE_MOCK=1` to rehearse without texting anyone.
+`npm run cleaning` runs the cleaning job on the laptop (faster to start). Add `PHOTON_MOCK=1 PRIMITIVE_MOCK=1` to rehearse without texting anyone.
