@@ -9,9 +9,12 @@ import { detectPantry, shoppingList, listText, pantryStock } from "@/lib/office/
 import { initTracing, observe, flushTraces } from "@/lib/tracing";
 import { runUntilSuccess } from "@/lib/agent/attempts";
 import { update } from "@/lib/store";
+import { config } from "@/lib/config";
 
-// A rehearsal killed mid-wait leaves its approval pending, and then a plain "yes" asks "Which one?". Only this job asks.
-update((db) => db.approvals.forEach((a) => a.status === "pending" && (a.status = "expired")));
+// A rehearsal killed mid-wait leaves its approval pending, and then a plain "yes" asks "Which one?". Expire those:
+// past the timeout, no live run is still waiting on them.
+const stale = Date.now() - config.trust.approvalTimeoutSec * 1000;
+update((db) => db.approvals.forEach((a) => a.status === "pending" && Date.parse(a.createdAt) < stale && (a.status = "expired")));
 
 const video = process.argv[2] ?? "footage/pantry-restock.mp4";
 initTracing();

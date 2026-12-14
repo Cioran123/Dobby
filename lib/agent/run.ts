@@ -10,7 +10,7 @@ import { buildTools, type ToolCtx } from "./tools";
 import { bookingReceipt, orderReceipt, receiptText, showSimulatedCheckout } from "./checkout";
 import { learnFromRun, lessonsFor } from "./learn";
 import { notify } from "../adapters/notify";
-import { requestApproval } from "../trust/approvals";
+import { consumeApproval, requestApproval } from "../trust/approvals";
 import { config } from "../config";
 
 const SYSTEM = `You are a careful personal agent that does chores in a real browser on the user's behalf.
@@ -110,6 +110,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
         if (declined) patch({ summary: `${passed.summary}\n${declined}` });
         else
           try {
+            if (cart) consumeApproval(run.id); // counts toward MAX_DAILY_USD from now on
             const receipt = await showSimulatedCheckout(sessionId, cart ? orderReceipt(cart, chore.startUrl) : await bookingReceipt(notes, chore.startUrl));
             patch({ receipt, summary: `${passed.summary}\n${receiptText(receipt)}` });
           } catch (e) {

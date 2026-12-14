@@ -12,7 +12,7 @@ Text the agent once beforehand, so it knows which chat to text. With `npm run ph
 4. Once the cart passes the check, it texts the cart and total, ending with "Ok to order? Reply yes or no." Nothing is paid until you answer.
 5. Reply **"yes"**. The browser switches to OfficeKeep checkout ("Paying $X with office card •••• 4242…" then "✓ Order placed"), and the agent texts "✅ Order placed: OK-…" and then "Saved this workflow as a Notte Function".
 
-The pantry job runs on the laptop, not in a VM, because your "yes" has to reach it. Texting "restock the pantry" starts the same job.
+Each approved order counts toward `MAX_DAILY_USD` (default $200), so set it high in the demo laptop's `.env`: otherwise the fourth rehearsal of the day is refused by the spending policy. The pantry job runs on the laptop, not in a VM, because your "yes" has to reach it. Texting "restock the pantry" starts the same job.
 
 ## 2. Dirty kitchen → cleaning booked, saved for next time
 
