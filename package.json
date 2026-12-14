@@ -11,6 +11,7 @@
     "build": "next build",
     "start": "next start --port 3000",
     "pantry": "tsx --env-file-if-exists=.env scripts/pantry.ts",
+    "demo:pantry": "scripts/demo-pantry.sh",
     "cleaning": "tsx --env-file-if-exists=.env scripts/cleaning.ts",
     "proactive": "tsx --env-file-if-exists=.env scripts/proactive.ts",
     "trace-video": "tsx --env-file-if-exists=.env scripts/trace-video.ts",

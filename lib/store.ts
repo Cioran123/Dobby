@@ -77,15 +77,34 @@ export function read(): DB {
   }
 }
 
-/** Read-modify-write. Atomic rename so a crash never leaves half a file. */
+const nap = new Int32Array(new SharedArrayBuffer(4));
+
+/** Read-modify-write under a lock file, because several processes share the store (the Photon listener, a running
+ *  job, the web app): without it, one writes back a stale copy over the other's change. Atomic rename so a crash
+ *  never leaves half a file. Don't call update() inside an update() callback: it waits for its own lock. */
 export function update<T>(fn: (db: DB) => T): T {
-  const db = read();
-  const out = fn(db);
   fs.mkdirSync(path.dirname(file()), { recursive: true });
-  const tmp = `${file()}.${process.pid}.${Date.now()}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
-  fs.renameSync(tmp, file());
-  return out;
+  const lock = `${file()}.lock`;
+  for (const stale = Date.now() + 2000; ; Atomics.wait(nap, 0, 0, 5)) {
+    try {
+      fs.closeSync(fs.openSync(lock, "wx"));
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
+      // A holder needs milliseconds; a lock this old was left by a killed process.
+      if (Date.now() > stale) fs.rmSync(lock, { force: true });
+    }
+  }
+  try {
+    const db = read();
+    const out = fn(db);
+    const tmp = `${file()}.${process.pid}.${Date.now()}.tmp`;
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 2));
+    fs.renameSync(tmp, file());
+    return out;
+  } finally {
+    fs.rmSync(lock, { force: true });
+  }
 }
 
 export const id = (prefix: string) => `${prefix}_${crypto.randomBytes(6).toString("hex")}`;

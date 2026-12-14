@@ -4,9 +4,9 @@ Setup on the demo laptop: `.env` filled in, then `OPEN_LIVE=1 npm run photon` an
 
 ## 1. Pantry runs low → agent orders, you approve the money
 
-Text the agent once beforehand, so it knows which chat to text. With `npm run photon` running, run **`OPEN_LIVE=1 npm run pantry`** in a second terminal.
+Text the agent once beforehand, so it knows which chat to text. Then run **`npm run demo:pantry`**. It starts the Photon listener too (unless `npm run photon` is already running) and stops it when the job ends.
 
-1. `footage/pantry-restock.mp4` plays full screen (the "camera"). The agent reads the same file at the same time.
+1. `footage/pantry-restock.mp4` plays full screen (the "camera") and closes when it ends. The agent reads the same file at the same time.
 2. When the clip ends it texts: "👀 Pantry looks empty, shopping for lays chips, cup noodles, coke…" (the demo caps the list at 3 items, one of each, so the run stays short).
 3. The live Notte browser pops up, a fresh guest browser with an empty cart. On real walmart.com the agent searches each item and adds it to the cart.
 4. Once the cart passes the check: "🛒 Cart ready: …. $X total. Ok to order?" Nothing is paid until you answer.

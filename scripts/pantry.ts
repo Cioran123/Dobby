@@ -3,8 +3,9 @@
 //   npm run pantry                       (footage/pantry-restock.mp4)
 //   npm run pantry -- path/to/video.mp4
 // OPEN_LIVE=1: also plays the footage full screen, and texts only once it has played, as if watching the camera.
+// For the stage, `npm run demo:pantry` starts the Photon listener and this in one go.
 // The "yes" reaches this process through the shared store, so `npm run photon` must be running too.
-import { execFileSync, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import { detectPantry, shoppingList, listText, pantryStock } from "@/lib/office/pantry";
 import { initTracing, observe, flushTraces } from "@/lib/tracing";
 import { runUntilSuccess } from "@/lib/agent/attempts";
@@ -18,13 +19,10 @@ update((db) => db.approvals.forEach((a) => a.status === "pending" && Date.parse(
 
 const video = process.argv[2] ?? "footage/pantry-restock.mp4";
 initTracing();
-let played = Promise.resolve();
-if (process.env.OPEN_LIVE) {
-  // ffplay holds the last frame when the clip ends (Esc closes it).
-  spawn("ffplay", ["-loglevel", "error", "-fs", video], { stdio: "ignore", detached: true }).unref();
-  const sec = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video], { encoding: "utf8" }));
-  played = new Promise((r) => setTimeout(r, sec * 1000));
-}
+// The "CCTV" clip plays full screen and closes itself at the end; the first text goes out once it has closed.
+const played = process.env.OPEN_LIVE
+  ? new Promise<unknown>((r) => spawn("ffplay", ["-loglevel", "error", "-fs", "-autoexit", video], { stdio: "ignore" }).on("close", r).on("error", r))
+  : Promise.resolve();
 const [levels] = await Promise.all([observe({ name: "pantry.detect", type: "tool" }, () => detectPantry(video)), played]);
 await flushTraces();
 
