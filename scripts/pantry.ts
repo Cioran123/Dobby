@@ -19,9 +19,10 @@ update((db) => db.approvals.forEach((a) => a.status === "pending" && Date.parse(
 
 const video = process.argv[2] ?? "footage/pantry-restock.mp4";
 initTracing();
-// The "CCTV" clip plays full screen and closes itself at the end; the first text goes out once it has closed.
+// The "CCTV" clip plays full screen for its first 8 s, then closes; the first text and the browser task follow.
+// The agent still reads the whole file.
 const played = process.env.OPEN_LIVE
-  ? new Promise<unknown>((r) => spawn("ffplay", ["-loglevel", "error", "-fs", "-autoexit", video], { stdio: "ignore" }).on("close", r).on("error", r))
+  ? new Promise<unknown>((r) => spawn("ffplay", ["-loglevel", "error", "-fs", "-autoexit", "-t", "8", video], { stdio: "ignore" }).on("close", r).on("error", r))
   : Promise.resolve();
 const [levels] = await Promise.all([observe({ name: "pantry.detect", type: "tool" }, () => detectPantry(video)), played]);
 await flushTraces();
