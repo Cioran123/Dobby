@@ -32,17 +32,21 @@ for (const l of levels.filter((l) => l.level !== "full")) console.log(`${l.item}
 const seen = new Set(levels.map((l) => l.item));
 const unseen = pantryStock.filter((s) => !seen.has(s.item)).map((s) => s.item);
 if (unseen.length) console.log(`Not visible in the footage (not checked): ${unseen.join(", ")}`);
-const list = shoppingList(levels);
+// ponytail: demo cap, 3 products × 1 so the live run stays short; "out" items first. Drop the cap for real restocks.
+const out = new Set(levels.filter((l) => l.level === "out").map((l) => l.item));
+const list = shoppingList(levels)
+  .sort((a, b) => +out.has(b.item) - +out.has(a.item))
+  .slice(0, 3)
+  .map((r) => ({ ...r, qty: 1 }));
 if (!list.length) {
   console.log(unseen.length ? "No shortages among the items that were visible." : "Pantry is stocked.");
   process.exit(0);
 }
 console.log(`\nShopping list:\n${listText(list)}\n`);
 
-const short = levels.filter((l) => l.level !== "full").map((l) => `${l.item.replace(/_/g, " ")} ${l.level}`).join(", ");
 const res = await runUntilSuccess("restock-pantry", {
   input: listText(list),
-  intro: `👀 The pantry's running low (${short}). Placing a grocery order on Walmart; I'll check with you before paying.`,
+  intro: `👀 Pantry looks empty, shopping for ${list.map((r) => r.item.replace(/_/g, " ")).join(", ")}…`,
 });
 await flushTraces();
 console.log(JSON.stringify({

@@ -39,7 +39,7 @@ export async function handleInboundText(text: string, by: string): Promise<strin
     const target = reply.id ? pending.find((a) => a.id.endsWith(reply.id!)) : pending.length === 1 ? pending[0] : undefined;
     if (!target) return pending.length ? `Which one? ${pending.map((a) => a.id.slice(-6)).join(", ")}` : "Nothing is waiting for approval.";
     const a = decide(target.id, reply.approve, by);
-    return a?.status === "approved" ? `Approved. Paying $${a.amountUsd.toFixed(2)} to ${a.payee}.` : "Denied. I won't pay.";
+    return a?.status === "approved" ? "👍 Ordering." : "OK, cancelled.";
   }
   if (/^status\b/i.test(text.trim())) {
     const r = read().runs.at(-1);

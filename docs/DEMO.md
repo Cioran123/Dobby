@@ -7,10 +7,10 @@ Setup on the demo laptop: `.env` filled in, then `OPEN_LIVE=1 npm run photon` an
 Text the agent once beforehand, so it knows which chat to text. With `npm run photon` running, run **`OPEN_LIVE=1 npm run pantry`** in a second terminal.
 
 1. `footage/pantry-restock.mp4` plays full screen (the "camera"). The agent reads the same file at the same time.
-2. When the clip ends it texts: "👀 The pantry's running low (…). Placing a grocery order on Walmart; I'll check with you before paying."
-3. The live Notte browser pops up. On real walmart.com the agent searches each item, adds it to the cart and keeps the total under `PANTRY_BUDGET_USD`.
-4. Once the cart passes the check, it texts the cart and total, ending with "Ok to order? Reply yes or no." Nothing is paid until you answer.
-5. Reply **"yes"**. The browser switches to OfficeKeep checkout ("Paying $X with office card •••• 4242…" then "✓ Order placed"), and the agent texts "✅ Order placed: OK-…" and then "Saved this workflow as a Notte Function".
+2. When the clip ends it texts: "👀 Pantry looks empty, shopping for lays chips, cup noodles, coke…" (the demo caps the list at 3 items, one of each, so the run stays short).
+3. The live Notte browser pops up, a fresh guest browser with an empty cart. On real walmart.com the agent searches each item and adds it to the cart.
+4. Once the cart passes the check: "🛒 Cart ready: …. $X total. Ok to order?" Nothing is paid until you answer.
+5. Reply **"yes"** ("👍 Ordering."). The browser switches to OfficeKeep checkout ("Paying $X with office card •••• 4242…" then "✓ Order placed"), and the agent texts "✅ Order placed: $X, walmart.com. Ref OK-… (simulated payment)." and "💾 Saved as a Notte Function for next time." Failed attempts retry silently; only giving up is texted.
 
 Each approved order counts toward `MAX_DAILY_USD` (default $200), so set it high in the demo laptop's `.env`: otherwise the fourth rehearsal of the day is refused by the spending policy. The pantry job runs on the laptop, not in a VM, because your "yes" has to reach it. Texting "restock the pantry" starts the same job.
 

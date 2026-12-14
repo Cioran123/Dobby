@@ -58,7 +58,7 @@ export async function bookingReceipt(notes: string, siteUrl: string): Promise<Re
 
 export function receiptText(r: Receipt): string {
   const what = r.kind === "order" ? "Order placed" : "Booking confirmed";
-  return `✅ ${what}: ${r.ref} · ${r.merchant} · ${usd(r.total)} paid with ${CARD}.${r.details?.length ? ` ${r.details.join(" · ")}.` : ""} (Simulated payment for the demo: no money moved.)`;
+  return `✅ ${what}: ${usd(r.total)}, ${r.merchant}. Ref ${r.ref} (simulated payment).`;
 }
 
 // CSS-only animation ("Paying…" then "placed"): no script, and no word a saved Function's never-click scan would flag.

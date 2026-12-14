@@ -19,7 +19,7 @@ export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3,
   const chore = getChore(choreId);
   return observe({ name: `attempts.${choreId}`, type: "agent" }, async () => {
     const sandbox = process.env.OFFICEKEEP_SANDBOX; // set by lib/vm.ts inside the VM
-    await notify(`${intro ?? `On it: ${chore.title}. I'll keep trying until it works (max ${maxAttempts} attempts).`}${sandbox ? `\n${sandbox}` : ""}`);
+    await notify(`${intro ?? `On it: ${chore.title}.`}${sandbox ? `\n${sandbox}` : ""}`);
     const runs: Run[] = [];
     for (let i = 1; i <= maxAttempts; i++) {
       const run = await runChore(choreId, {
@@ -31,7 +31,6 @@ export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3,
           console.log(`[live] attempt ${i} browser: ${r.viewerUrl}\n[live] trace: ${r.traceId} (https://app.traceroot.ai)`);
           // OPEN_LIVE=1 (demo laptop, job running here rather than in a VM): pop the live browser up on screen.
           if (process.env.OPEN_LIVE && r.viewerUrl) spawn("xdg-open", [r.viewerUrl], { stdio: "ignore", detached: true }).unref();
-          void notify(`👀 Attempt ${i}: watch the browser at https://console.notte.cc/sessions/${r.sessionId} · trace ${r.traceId} on app.traceroot.ai`);
         },
       }).catch(
         (e): Run => ({ id: `attempt-${i}`, userId: "me", choreId, status: "failed", steps: [], error: msg(e), startedAt: now() }),
@@ -42,15 +41,17 @@ export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3,
         await notify(run.receipt?.kind === "order" ? receiptText(run.receipt) : (run.summary ?? `Done: ${chore.title}.`));
         try {
           const fn = await saveFunction(run);
-          await notify(`Saved this workflow as a Notte Function (${fn.id}, version ${fn.version}). Next time it runs as a fast, deterministic script with no agent spend.`);
+          await notify("💾 Saved as a Notte Function for next time.");
           return { run, attempts: i, runs, fn };
         } catch (e) {
-          await notify(`The cart is done, but saving the workflow as a Notte Function failed: ${msg(e)}`);
+          console.error(`[function] save failed: ${msg(e)}`);
           return { run, attempts: i, runs, fnError: msg(e) };
         }
       }
-      await notify(failedMessage(i, maxAttempts, run));
+      // Retries stay off the phone; only giving up is texted.
+      console.log(failedMessage(i, maxAttempts, run));
     }
+    await notify(`❌ Couldn't finish: ${short(runs.at(-1)!.error ?? "unknown error", 120)}`);
     return { run: runs.at(-1)!, attempts: maxAttempts, runs };
   });
 }

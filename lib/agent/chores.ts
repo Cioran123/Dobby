@@ -21,6 +21,9 @@ export type Chore = {
   cartUrl?: string;
   /** Never spends money: no approval requests, sensitive buttons stay unclicked. */
   noApprovals?: boolean;
+  /** Start from a fresh guest browser, not the user's profile. Walmart keeps a guest cart per cookie, so a profile
+   *  session starts with every earlier run's items still in the cart. */
+  freshSession?: boolean;
   /** Demo: after a passing run, OfficeKeep's simulated checkout "pays" for the cart (order) or the service (booking). */
   checkout?: "order" | "booking";
   /** Page text the agent sees per observe. Default 4000. */
@@ -40,6 +43,7 @@ export const chores: Chore[] = [
     startUrl: "https://www.walmart.com/",
     needsInput: true,
     noApprovals: true,
+    freshSession: true,
     checkout: "order",
     maxSteps: 60,
     cartUrl: "https://www.walmart.com/cart",

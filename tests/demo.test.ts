@@ -12,7 +12,7 @@ it("receipt: escapes page text, says simulated, and stays clear of the never-cli
   const html = receiptHtml(r);
   expect(html).not.toContain("<img");
   expect(neverClickTargets(`session.execute(type='evaluate_js', code=${JSON.stringify(html)})`)).toEqual([]);
-  expect(receiptText(r)).toMatch(/^✅ Order placed: OK-ABC123 · walmart\.com · \$9\.96 .*Simulated payment/);
+  expect(receiptText(r)).toBe("✅ Order placed: $9.96, walmart.com. Ref OK-ABC123 (simulated payment).");
 });
 
 it("event prep: Wednesday of next week, cleaning the Tuesday before", () => {

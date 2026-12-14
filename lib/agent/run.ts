@@ -27,7 +27,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
   const chore = getChore(choreId);
   if (chore.needsInput && !opts.input?.trim()) throw new Error(`Chore "${choreId}" needs input (e.g. a shopping list).`);
   const userId = opts.userId ?? "me";
-  const profileId = await ensureProfile(userId);
+  const profileId = chore.freshSession ? undefined : await ensureProfile(userId);
   const run: Run = { id: id("run"), userId, choreId, status: "running", steps: [], startedAt: now() };
   update((db) => void db.runs.push(run));
   const patch = (p: Partial<Run>) =>
@@ -102,7 +102,7 @@ export async function runChore(choreId: string, opts: RunOptions = {}): Promise<
           const order = orderReceipt(cart, chore.startUrl);
           const a = await requestApproval(
             { runId: run.id, action: "grocery order", payee: order.merchant, amountUsd: order.total, reason: chore.title },
-            { text: `${cartReport(cart, config.office.pantryBudgetUsd, chore.cartUrl!)}\nOk to order? Reply yes or no.` },
+            { text: `🛒 Cart ready: ${cart.items.map((i) => i.name.split(",")[0]).join(", ")}. $${order.total.toFixed(2)} total. Ok to order?` },
           );
           patch({ status: "succeeded" });
           if (a.status !== "approved") declined = a.decidedBy?.startsWith("policy") ? a.decidedBy : `Not ordered (approval ${a.status}).`;
