@@ -78,6 +78,14 @@ export function read(): DB {
 }
 
 const nap = new Int32Array(new SharedArrayBuffer(4));
+const alive = (pid: number) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === "EPERM";
+  }
+};
 
 /** Read-modify-write under a lock file, because several processes share the store (the Photon listener, a running
  *  job, the web app): without it, one writes back a stale copy over the other's change. Atomic rename so a crash
@@ -85,15 +93,20 @@ const nap = new Int32Array(new SharedArrayBuffer(4));
 export function update<T>(fn: (db: DB) => T): T {
   fs.mkdirSync(path.dirname(file()), { recursive: true });
   const lock = `${file()}.lock`;
-  for (const stale = Date.now() + 2000; ; Atomics.wait(nap, 0, 0, 5)) {
+  const me = String(process.pid); // update() is synchronous, so a process holds at most one lock at a time
+  for (;;) {
     try {
-      fs.closeSync(fs.openSync(lock, "wx"));
+      fs.writeFileSync(lock, me, { flag: "wx" });
       break;
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== "EEXIST") throw e;
-      // A holder needs milliseconds; a lock this old was left by a killed process.
-      if (Date.now() > stale) fs.rmSync(lock, { force: true });
     }
+    // A lock whose owner died (killed mid-write) is never released: remove it. An empty file is one being written.
+    // ponytail: two waiters can both see the same dead owner, and the slower one then removes the lock the faster one
+    // just took. Needs a dead holder plus two contending writers at that instant; use an OS lock (flock) if it matters.
+    const owner = Number(fs.readFileSync(lock, { encoding: "utf8", flag: "r" }).trim() || 0);
+    if (owner && !alive(owner)) fs.rmSync(lock, { force: true });
+    else Atomics.wait(nap, 0, 0, 5);
   }
   try {
     const db = read();
