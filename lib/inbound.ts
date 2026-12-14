@@ -1,4 +1,5 @@
 // Turn an inbound chat message into an action. Used by the Photon webhook; reuse it for any channel.
+import { spawn } from "node:child_process";
 import { read } from "./store";
 import { decide } from "./trust/approvals";
 import { parseApprovalReply } from "./adapters/webhooks";
@@ -8,19 +9,25 @@ import { answerOffer } from "./proactive";
 // ponytail: per-process flag; one VM job at a time per server. Move to the db if the app runs on more than one process.
 let vmBusy = false;
 
-/** Start a footage job in a cloud VM without waiting; its progress reaches the user through notify(). */
+/** Start a footage job without waiting; its progress reaches the user through notify(). Cleaning runs in a cloud VM.
+ *  Pantry runs on this machine: its order waits for a "yes" text, which only reaches this machine's store. */
 function startVm(job: "pantry" | "cleaning"): string {
   if (vmBusy) return "Already on it.";
   vmBusy = true;
-  import("./vm")
-    .then(({ runInVm }) => runInVm(job, []))
+  const local = () =>
+    new Promise<void>((ok, fail) =>
+      spawn("npx", ["tsx", "scripts/pantry.ts"], { stdio: "inherit" })
+        .on("error", fail)
+        .on("exit", (code) => (code ? fail(new Error(`exit ${code}`)) : ok())),
+    );
+  (job === "pantry" ? local() : import("./vm").then(({ runInVm }) => runInVm(job, [])))
     .catch((e) => {
       console.error(`[vm] ${job} job failed: ${(e as Error).message}`);
       return notify(`The ${job} job failed to start: ${(e as Error).message}`);
     })
     .finally(() => (vmBusy = false));
   return job === "pantry"
-    ? "On it. Spinning up an isolated VM to check the pantry footage and build the cart. I'll text you as I go."
+    ? "On it. Checking the pantry footage and building the cart. I'll text you before ordering."
     : "On it. Spinning up an isolated VM to check the kitchen footage and find a cleaner if it needs one. I'll text you as I go.";
 }
 

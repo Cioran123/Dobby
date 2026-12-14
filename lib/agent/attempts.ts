@@ -4,7 +4,9 @@
 import { runChore } from "./run";
 import { getChore } from "./chores";
 import { saveFunction } from "./functions";
+import { spawn } from "node:child_process";
 import { notify } from "../adapters/notify";
+import { receiptText } from "./checkout";
 import { observe } from "../tracing";
 import { now, type Run } from "../store";
 
@@ -13,11 +15,11 @@ const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 export type AttemptsResult = { run: Run; attempts: number; runs: Run[]; fn?: { id: string; version: string }; fnError?: string };
 
-export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3 }: { input?: string; maxAttempts?: number } = {}): Promise<AttemptsResult> {
+export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3, intro }: { input?: string; maxAttempts?: number; /** First text, instead of "On it: …". */ intro?: string } = {}): Promise<AttemptsResult> {
   const chore = getChore(choreId);
   return observe({ name: `attempts.${choreId}`, type: "agent" }, async () => {
     const sandbox = process.env.OFFICEKEEP_SANDBOX; // set by lib/vm.ts inside the VM
-    await notify(`On it: ${chore.title}. I'll keep trying until it works (max ${maxAttempts} attempts).${sandbox ? `\n${sandbox}` : ""}`);
+    await notify(`${intro ?? `On it: ${chore.title}. I'll keep trying until it works (max ${maxAttempts} attempts).`}${sandbox ? `\n${sandbox}` : ""}`);
     const runs: Run[] = [];
     for (let i = 1; i <= maxAttempts; i++) {
       const run = await runChore(choreId, {
@@ -27,6 +29,8 @@ export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3 
         // the phone gets the console link, which needs a Notte login, and the trace id.
         onStart: (r) => {
           console.log(`[live] attempt ${i} browser: ${r.viewerUrl}\n[live] trace: ${r.traceId} (https://app.traceroot.ai)`);
+          // OPEN_LIVE=1 (demo laptop, job running here rather than in a VM): pop the live browser up on screen.
+          if (process.env.OPEN_LIVE && r.viewerUrl) spawn("xdg-open", [r.viewerUrl], { stdio: "ignore", detached: true }).unref();
           void notify(`👀 Attempt ${i}: watch the browser at https://console.notte.cc/sessions/${r.sessionId} · trace ${r.traceId} on app.traceroot.ai`);
         },
       }).catch(
@@ -34,7 +38,8 @@ export async function runUntilSuccess(choreId: string, { input, maxAttempts = 3 
       );
       runs.push(run);
       if (run.status === "succeeded") {
-        await notify(run.summary ?? `Done: ${chore.title}.`);
+        // An order was already itemized in the "ok to order?" text: just confirm it.
+        await notify(run.receipt?.kind === "order" ? receiptText(run.receipt) : (run.summary ?? `Done: ${chore.title}.`));
         try {
           const fn = await saveFunction(run);
           await notify(`Saved this workflow as a Notte Function (${fn.id}, version ${fn.version}). Next time it runs as a fast, deterministic script with no agent spend.`);

@@ -1,13 +1,28 @@
-// Pantry demo: footage → stock levels → shopping list → restock-pantry chore, retried until it works (Walmart cart, never pays) → saved as a Notte Function.
+// Pantry demo: footage → stock levels → "pantry looks empty, ordering" text → restock-pantry chore, retried until it works
+// (Walmart cart, never pays there) → "ok to order?" text, waits for yes → simulated checkout → saved as a Notte Function.
 //   npm run pantry                       (footage/pantry-restock.mp4)
 //   npm run pantry -- path/to/video.mp4
+// OPEN_LIVE=1: also plays the footage full screen, and texts only once it has played, as if watching the camera.
+// The "yes" reaches this process through the shared store, so `npm run photon` must be running too.
+import { execFileSync, spawn } from "node:child_process";
 import { detectPantry, shoppingList, listText, pantryStock } from "@/lib/office/pantry";
 import { initTracing, observe, flushTraces } from "@/lib/tracing";
 import { runUntilSuccess } from "@/lib/agent/attempts";
+import { update } from "@/lib/store";
+
+// A rehearsal killed mid-wait leaves its approval pending, and then a plain "yes" asks "Which one?". Only this job asks.
+update((db) => db.approvals.forEach((a) => a.status === "pending" && (a.status = "expired")));
 
 const video = process.argv[2] ?? "footage/pantry-restock.mp4";
 initTracing();
-const levels = await observe({ name: "pantry.detect", type: "tool" }, () => detectPantry(video));
+let played = Promise.resolve();
+if (process.env.OPEN_LIVE) {
+  // ffplay holds the last frame when the clip ends (Esc closes it).
+  spawn("ffplay", ["-loglevel", "error", "-fs", video], { stdio: "ignore", detached: true }).unref();
+  const sec = Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", video], { encoding: "utf8" }));
+  played = new Promise((r) => setTimeout(r, sec * 1000));
+}
+const [levels] = await Promise.all([observe({ name: "pantry.detect", type: "tool" }, () => detectPantry(video)), played]);
 await flushTraces();
 
 for (const l of levels.filter((l) => l.level !== "full")) console.log(`${l.item}: ${l.level}${l.note ? ` (${l.note})` : ""}`);
@@ -21,7 +36,11 @@ if (!list.length) {
 }
 console.log(`\nShopping list:\n${listText(list)}\n`);
 
-const res = await runUntilSuccess("restock-pantry", { input: listText(list) });
+const short = levels.filter((l) => l.level !== "full").map((l) => `${l.item.replace(/_/g, " ")} ${l.level}`).join(", ");
+const res = await runUntilSuccess("restock-pantry", {
+  input: listText(list),
+  intro: `👀 The pantry's running low (${short}). Placing a grocery order on Walmart; I'll check with you before paying.`,
+});
 await flushTraces();
 console.log(JSON.stringify({
   status: res.run.status,
